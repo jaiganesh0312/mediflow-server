@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────
+
+enum AppointmentStatus {
+  BOOKED
+  CANCELLED
+  COMPLETED
+}
+
+enum TokenStatus {
+  WAITING
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+enum UserRole {
+  DOCTOR
+  RECEPTIONIST
+  ADMIN
+}
+
+// ─── Models ──────────────────────────────────────────────────────────
+
+model Department {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  rooms   Room[]
+  doctors Doctor[]
+
+  @@map("departments")
+}
+
+model Room {
+  id           String   @id @default(uuid())
+  number       String
+  departmentId String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  department Department @relation(fields: [departmentId], references: [id])
+
+  @@unique([number, departmentId])
+  @@map("rooms")
+}
+
+model Doctor {
+  id             String   @id @default(uuid())
+  name           String
+  email          String   @unique
+  password       String
+  role           UserRole @default(DOCTOR)
+  departmentId   String
+  specialization String?
+  roomNumber     String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  department   Department           @relation(fields: [departmentId], references: [id])
+  availability DoctorAvailability[]
+  appointments Appointment[]
+  tokens       Token[]
+
+  @@map("doctors")
+}
+
+model DoctorAvailability {
+  id              String    @id @default(uuid())
+  doctorId        String
+  dayOfWeek       DayOfWeek
+  startTime       String    // HH:mm format
+  endTime         String    // HH:mm format
+  slotDurationMin Int       @default(15)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  doctor Doctor @relation(fields: [doctorId], references: [id])
+
+  @@unique([doctorId, dayOfWeek])
+  @@map("doctor_availabilities")
+}
+
+model Patient {
+  id          String    @id @default(uuid())
+  name        String
+  email       String?   @unique
+  phone       String    @unique
+  dateOfBirth DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  appointments Appointment[]
+  tokens       Token[]
+
+  @@map("patients")
+}
+
+model Appointment {
+  id        String            @id @default(uuid())
+  patientId String
+  doctorId  String
+  date      DateTime          @db.Date
+  startTime String            // HH:mm format
+  endTime   String            // HH:mm format
+  status    AppointmentStatus @default(BOOKED)
+  notes     String?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  patient Patient @relation(fields: [patientId], references: [id])
+  doctor  Doctor  @relation(fields: [doctorId], references: [id])
+
+  @@index([doctorId, date])
+  @@index([patientId])
+  @@map("appointments")
+}
+
+model Token {
+  id          String      @id @default(uuid())
+  tokenNumber String      // T-001, T-002, etc.
+  patientId   String
+  doctorId    String
+  date        DateTime    @db.Date
+  status      TokenStatus @default(WAITING)
+  isEmergency Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  patient Patient @relation(fields: [patientId], references: [id])
+  doctor  Doctor  @relation(fields: [doctorId], references: [id])
+
+  @@index([doctorId, date])
+  @@index([status])
+  @@map("tokens")
+}

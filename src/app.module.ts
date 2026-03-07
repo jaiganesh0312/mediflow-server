@@ -3,7 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { KafkaModule } from './kafka/kafka.module';
-
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
@@ -11,6 +11,8 @@ import { KafkaModule } from './kafka/kafka.module';
     PrismaModule,
     RedisModule,
     KafkaModule,
+    AuthModule,
+
   ],
 })
 export class AppModule { }

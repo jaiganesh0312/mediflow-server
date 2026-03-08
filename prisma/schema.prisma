@@ -13,6 +13,7 @@ enum AppointmentStatus {
   BOOKED
   CANCELLED
   COMPLETED
+  NO_SHOW
 }
 
 enum TokenStatus {
@@ -38,53 +39,78 @@ enum UserRole {
   ADMIN
 }
 
+enum NotificationType {
+  APPOINTMENT_REMINDER
+  APPOINTMENT_BOOKED
+  APPOINTMENT_CANCELLED
+  TOKEN_CALLED
+  EMERGENCY_ALERT
+  SYSTEM
+}
+
 // ─── Models ──────────────────────────────────────────────────────────
 
 model Department {
-  id          String   @id @default(uuid())
-  name        String   @unique
+  id          String    @id @default(uuid())
+  name        String    @unique
   description String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  isActive    Boolean   @default(true)
+  isDeleted   Boolean   @default(false)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   rooms   Room[]
   doctors Doctor[]
 
+  @@index([isDeleted])
   @@map("departments")
 }
 
 model Room {
-  id           String   @id @default(uuid())
+  id           String    @id @default(uuid())
   number       String
   departmentId String
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  floor        String?
+  isActive     Boolean   @default(true)
+  isDeleted    Boolean   @default(false)
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   department Department @relation(fields: [departmentId], references: [id])
 
   @@unique([number, departmentId])
+  @@index([isDeleted])
   @@map("rooms")
 }
 
 model Doctor {
-  id             String   @id @default(uuid())
+  id             String    @id @default(uuid())
   name           String
-  email          String   @unique
+  email          String    @unique
   password       String
-  role           UserRole @default(DOCTOR)
+  role           UserRole  @default(DOCTOR)
   departmentId   String
   specialization String?
+  qualification  String?
+  experience     Int?      // Years of experience
   roomNumber     String?
-  isActive       Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  phone          String?
+  isActive       Boolean   @default(true)
+  isDeleted      Boolean   @default(false)
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  department   Department           @relation(fields: [departmentId], references: [id])
-  availability DoctorAvailability[]
-  appointments Appointment[]
-  tokens       Token[]
+  department    Department           @relation(fields: [departmentId], references: [id])
+  availability  DoctorAvailability[]
+  appointments  Appointment[]
+  tokens        Token[]
+  consultations Consultation[]
 
+  @@index([departmentId])
+  @@index([isDeleted])
   @@map("doctors")
 }
 
@@ -92,9 +118,11 @@ model DoctorAvailability {
   id              String    @id @default(uuid())
   doctorId        String
   dayOfWeek       DayOfWeek
-  startTime       String    // HH:mm format
-  endTime         String    // HH:mm format
+  startTime       String // HH:mm format
+  endTime         String // HH:mm format
   slotDurationMin Int       @default(15)
+  maxPatients     Int?      @default(30)
+  isActive        Boolean   @default(true)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -110,12 +138,19 @@ model Patient {
   email       String?   @unique
   phone       String    @unique
   dateOfBirth DateTime?
+  gender      String?
+  bloodGroup  String?
+  address     String?
+  isDeleted   Boolean   @default(false)
+  deletedAt   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  appointments Appointment[]
-  tokens       Token[]
+  appointments  Appointment[]
+  tokens        Token[]
+  consultations Consultation[]
 
+  @@index([isDeleted])
   @@map("patients")
 }
 
@@ -124,36 +159,114 @@ model Appointment {
   patientId String
   doctorId  String
   date      DateTime          @db.Date
-  startTime String            // HH:mm format
-  endTime   String            // HH:mm format
+  startTime String // HH:mm format
+  endTime   String // HH:mm format
   status    AppointmentStatus @default(BOOKED)
   notes     String?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
-  patient Patient @relation(fields: [patientId], references: [id])
-  doctor  Doctor  @relation(fields: [doctorId], references: [id])
+  patient      Patient       @relation(fields: [patientId], references: [id])
+  doctor       Doctor        @relation(fields: [doctorId], references: [id])
+  consultation Consultation?
 
   @@index([doctorId, date])
   @@index([patientId])
+  @@index([status])
   @@map("appointments")
 }
 
 model Token {
   id          String      @id @default(uuid())
-  tokenNumber String      // T-001, T-002, etc.
+  tokenNumber String // T-001, T-002, etc.
   patientId   String
   doctorId    String
   date        DateTime    @db.Date
   status      TokenStatus @default(WAITING)
   isEmergency Boolean     @default(false)
+  calledAt    DateTime?
+  completedAt DateTime?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
-  patient Patient @relation(fields: [patientId], references: [id])
-  doctor  Doctor  @relation(fields: [doctorId], references: [id])
+  patient      Patient       @relation(fields: [patientId], references: [id])
+  doctor       Doctor        @relation(fields: [doctorId], references: [id])
+  consultation Consultation?
 
   @@index([doctorId, date])
   @@index([status])
   @@map("tokens")
+}
+
+model Consultation {
+  id            String    @id @default(uuid())
+  appointmentId String?   @unique
+  tokenId       String?   @unique
+  patientId     String
+  doctorId      String
+  diagnosis     String?
+  symptoms      String[]
+  notes         String?
+  followUpDate  DateTime?
+  vitals        Json?     // { bp, pulse, temp, weight, height, spo2 }
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  appointment  Appointment?  @relation(fields: [appointmentId], references: [id])
+  token        Token?        @relation(fields: [tokenId], references: [id])
+  patient      Patient       @relation(fields: [patientId], references: [id])
+  doctor       Doctor        @relation(fields: [doctorId], references: [id])
+  prescriptions Prescription[]
+
+  @@index([patientId])
+  @@index([doctorId])
+  @@map("consultations")
+}
+
+model Prescription {
+  id             String   @id @default(uuid())
+  consultationId String
+  medicineName   String
+  dosage         String // e.g. "500mg"
+  frequency      String // e.g. "3 times a day"
+  duration       String // e.g. "7 days"
+  instructions   String? // e.g. "After meals"
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  consultation Consultation @relation(fields: [consultationId], references: [id])
+
+  @@index([consultationId])
+  @@map("prescriptions")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String // CREATE, UPDATE, DELETE
+  entity    String // departments, doctors, etc.
+  entityId  String?
+  metadata  Json? // request body, IP, user-agent
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([entity])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String?
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  metadata  Json?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+  @@map("notifications")
 }

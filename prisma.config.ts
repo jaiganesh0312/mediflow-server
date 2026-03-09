@@ -8,6 +8,9 @@ console.log(process.env.DATABASE_URL);
 
 export default defineConfig({
     schema: path.resolve(__dirname, './prisma/schema.prisma'),
+    migrations: {
+        path: path.resolve(__dirname, './prisma/migrations'),
+    },
     datasource: {
         url: process.env.DATABASE_URL!,
     },

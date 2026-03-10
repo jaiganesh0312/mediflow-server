@@ -1,38 +1,56 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, IsOptional, IsUUID, MaxLength, IsEnum } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsStrongPassword, IsValidName } from '../../common/validators/custom-validators';
 
 export class RegisterDto {
-    @ApiProperty({ example: 'Dr. Smith' })
-    @IsString()
-    @IsNotEmpty()
+    @ApiProperty({ example: 'Dr. Smith', description: '2-100 chars, letters/spaces/dots/hyphens' })
+    @IsValidName()
+    @IsNotEmpty({ message: 'Name is required' })
+    @Transform(({ value }) => value?.trim())
     name: string;
 
     @ApiProperty({ example: 'dr.smith@mediflow.com' })
-    @IsEmail()
+    @IsEmail({}, { message: 'Please provide a valid email address' })
+    @IsNotEmpty({ message: 'Email is required' })
+    @Transform(({ value }) => value?.toLowerCase().trim())
     email: string;
 
-    @ApiProperty({ example: 'password123', minLength: 6 })
-    @IsString()
-    @MinLength(6)
+    @ApiProperty({
+        example: 'P@ssw0rd!',
+        description: 'Min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 symbol',
+    })
+    @IsStrongPassword()
+    @IsNotEmpty({ message: 'Password is required' })
     password: string;
 
     @ApiProperty({ example: 'dept-uuid' })
-    @IsString()
-    @IsNotEmpty()
+    @IsUUID('4', { message: 'departmentId must be a valid UUID' })
+    @IsNotEmpty({ message: 'Department ID is required' })
     departmentId: string;
 
     @ApiProperty({ example: 'Cardiology', required: false })
     @IsString()
+    @IsOptional()
+    @MaxLength(100, { message: 'Specialization must be at most 100 characters' })
+    @Transform(({ value }) => value?.trim())
     specialization?: string;
+
+    @ApiProperty({ example: 'DOCTOR', enum: ['DOCTOR', 'RECEPTIONIST', 'ADMIN'], required: false })
+    @IsEnum(['DOCTOR', 'RECEPTIONIST', 'ADMIN'], { message: 'Role must be DOCTOR, RECEPTIONIST, or ADMIN' })
+    @IsOptional()
+    role?: string;
 }
 
 export class LoginDto {
     @ApiProperty({ example: 'dr.smith@mediflow.com' })
-    @IsEmail()
+    @IsEmail({}, { message: 'Please provide a valid email address' })
+    @IsNotEmpty({ message: 'Email is required' })
+    @Transform(({ value }) => value?.toLowerCase().trim())
     email: string;
 
-    @ApiProperty({ example: 'password123' })
-    @IsString()
-    @IsNotEmpty()
+    @ApiProperty({ example: 'P@ssw0rd!' })
+    @IsString({ message: 'Password must be a string' })
+    @IsNotEmpty({ message: 'Password is required' })
     password: string;
 }

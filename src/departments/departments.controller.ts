@@ -1,0 +1,34 @@
+import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { DepartmentsService } from './departments.service';
+import { CreateDepartmentDto } from './dto/create-department.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+
+@ApiTags('Departments')
+@Controller('departments')
+export class DepartmentsController {
+    constructor(private departmentsService: DepartmentsService) { }
+
+    @Post()
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Create a new department (Admin only)' })
+    create(@Body() dto: CreateDepartmentDto) {
+        return this.departmentsService.create(dto);
+    }
+
+    @Get()
+    @ApiOperation({ summary: 'Get all departments' })
+    findAll() {
+        return this.departmentsService.findAll();
+    }
+
+    @Get(':id')
+    @ApiOperation({ summary: 'Get department by ID' })
+    findOne(@Param('id') id: string) {
+        return this.departmentsService.findOne(id);
+    }
+}

@@ -1,98 +1,268 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# 🏥 MediFlow — Clinical Appointment & Patient Flow Management System
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A real-time patient queue and appointment management system for clinics and hospitals. MediFlow streamlines appointment booking, live token queues, doctor workflows, and patient flow using event-driven architecture powered by Kafka and Redis.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Think of the hospital display screens showing:
 
-## Description
+> Now Serving: Token T-042 — Room 3
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+MediFlow manages the entire lifecycle behind that experience.
 
-## Project setup
+---
 
-```bash
-$ npm install
+## ✨ Why MediFlow?
+
+Hospital queues are chaotic, inefficient, and frustrating for both patients and staff.
+
+MediFlow solves this using:
+
+- Real-time token queues with emergency priority
+- Event-driven architecture with Kafka
+- Instant updates using Redis + WebSockets
+- Analytics on wait times, doctor load, and peak hours
+- Smart scheduling and slot conflict prevention
+- Role-based access control (RBAC) for secure operations
+- Complete clinical workflow: consultations, prescriptions, patient history
+
+---
+
+## 🧱 Tech Stack
+
+### Frontend
+
+- Next.js 16
+- TypeScript
+- Tailwind CSS v4
+- shadcn/ui (new-york style)
+- Lucide React Icons
+- Socket.io Client
+
+### Backend
+
+- Node.js
+- NestJS v11
+- Prisma ORM
+- PostgreSQL
+- JWT Authentication + RBAC
+
+### Infrastructure
+
+- Apache Kafka (kafkajs)
+- Redis (ioredis)
+- WebSockets (Socket.io)
+
+---
+
+## 📁 Project Structure
+
+```
+server/src/
+├── main.ts                    # Bootstrap: CORS, Swagger, Pipes, Filters
+├── app.module.ts              # Wires all 16 modules
+│
+├── common/                    # Enterprise infrastructure
+│   ├── validators/            # 6 custom validators
+│   ├── filters/               # Global exception filter
+│   ├── interceptors/          # Logging, Audit, Response
+│   └── dto/                   # Pagination DTO
+│
+├── prisma/                    # Database service (global)
+├── kafka/                     # Event producer/consumer
+├── redis/                     # Queue state, caching
+├── gateway/                   # WebSocket real-time updates
+│
+├── auth/                      # JWT + RBAC (roles guard)
+├── departments/               # Department CRUD
+├── rooms/                     # Room CRUD
+├── doctors/                   # Profiles, availability, slot generation
+├── patients/                  # Registration, search, history
+├── appointments/              # Booking with conflict detection
+├── tokens/                    # Live queue lifecycle
+│
+├── consultations/             # Diagnosis, vitals, follow-up
+├── prescriptions/             # Medicine management
+├── analytics/                 # Wait times, load, peak hours
+├── notifications/             # User alerts
+├── audit/                     # Audit trail (admin)
+└── health/                    # System health checks
 ```
 
-## Compile and run the project
+---
+
+## 🧩 Core Features
+
+### Appointment Booking
+- Patients book appointments online
+- Slot generation using doctor availability schedules
+- Automatic conflict detection (3 overlap scenarios)
+- Kafka event: `appointment.booked`, `appointment.cancelled`
+- Redis slot cache with auto-invalidation
+
+### Live Token Queue
+- Walk-in patients receive tokens (T‑001, T‑002, etc.)
+- Emergency patients prioritized to top of queue
+- Redis stores live queue state
+- Full lifecycle: Issue → Call → Complete / Skip
+- Kafka events for every state transition
+- Real-time display updates via WebSocket
+
+### Doctor Dashboard
+- View patient queue
+- Call next patient
+- Complete or skip consultation
+- Create consultation notes with vitals
+- Write prescriptions
+- Track average consultation time
+
+### Reception Dashboard
+- Register walk-in patients
+- Assign tokens with emergency flag
+- Monitor queues across doctors
+- Manage appointments
+
+### Admin Dashboard
+- Manage doctors, departments, rooms
+- View analytics: wait times, doctor load, peak hours
+- Daily reports with comprehensive metrics
+- Audit trail: track all user actions
+- System health monitoring
+
+### Clinical Workflow
+- **Consultations**: diagnosis, symptoms, vitals (BP, pulse, temp, SpO2), follow-up dates
+- **Prescriptions**: medicine, dosage, frequency, duration, instructions
+- **Patient History**: full consultation and prescription history with pagination
+
+---
+
+## 🔐 RBAC (Role-Based Access Control)
+
+| Resource | Public | Receptionist | Doctor | Admin |
+|---|---|---|---|---|
+| View departments/doctors | ✅ | ✅ | ✅ | ✅ |
+| Book appointment | ✅ | ✅ | ✅ | ✅ |
+| Register patient | ❌ | ✅ | ❌ | ✅ |
+| Issue token | ❌ | ✅ | ❌ | ✅ |
+| Call/Complete token | ❌ | ❌ | ✅ | ✅ |
+| Create consultation | ❌ | ❌ | ✅ | ✅ |
+| Create department/room | ❌ | ❌ | ❌ | ✅ |
+| View audit logs | ❌ | ❌ | ❌ | ✅ |
+| View analytics | ❌ | ❌ | ✅ | ✅ |
+
+---
+
+## ✅ Request Validation
+
+| Validator | Rule |
+|---|---|
+| `IsStrongPassword` | 8+ chars, 1 uppercase, 1 lowercase, 1 number, 1 symbol |
+| `IsPhoneNumber` | E.164 international format |
+| `IsTimeFormat` | HH:mm (00:00 – 23:59) |
+| `IsDateFormat` | YYYY-MM-DD with real date check |
+| `IsFutureDate` | Must not be in the past |
+| `IsValidName` | 2-100 chars, letters/spaces/dots/hyphens |
+
+All DTOs include: `@IsUUID`, `@IsEmail`, `@MaxLength`, `@Transform` (trim/lowercase), descriptive error messages.
+
+---
+
+## 📡 Kafka Topics
+
+- `appointment.booked`
+- `appointment.cancelled`
+- `token.issued`
+- `token.called`
+- `token.completed`
+- `token.skipped`
+- `emergency.flagged`
+
+---
+
+## ⚡ Redis Keys
+
+- `queue:doctor:{doctorId}:{date}` — live token queue
+- `doctor:{doctorId}:serving` — currently serving token
+- `doctor:{doctorId}:avg_time` — average consultation time
+- `slot:doctor:{doctorId}:{date}` — cached available slots
+
+---
+
+## 🏗️ Enterprise Features
+
+- **Standardized Responses**: `{ success, data, timestamp }` for all endpoints
+- **Global Error Handling**: `{ success, statusCode, error, message, path, method }`
+- **Rate Limiting**: 100 requests per 60 seconds per IP
+- **Audit Trail**: all state-changing operations auto-logged with user, action, entity, metadata
+- **Pagination**: `?page=1&limit=20&sortBy=createdAt&sortOrder=desc` on all list endpoints
+- **Health Checks**: `GET /api/health` with DB and Redis latency
+- **Soft Deletes**: Department, Room, Doctor, Patient support `isDeleted` / `deletedAt`
+- **Request Logging**: method, URL, status, duration, user, IP
+
+---
+
+## 📊 Analytics Endpoints
+
+- `GET /api/analytics/wait-times` — avg/min/max wait and consultation times
+- `GET /api/analytics/doctor-load` — patients per doctor with completion stats
+- `GET /api/analytics/peak-hours` — hourly distribution with peak detection
+- `GET /api/analytics/daily-report` — comprehensive daily summary
+
+---
+
+## 🗄️ Database Models (11)
+
+| Model | Purpose |
+|---|---|
+| `Department` | Hospital departments (Cardiology, Neurology...) |
+| `Room` | Rooms assigned to departments |
+| `Doctor` | Doctor profiles with auth and roles |
+| `DoctorAvailability` | Weekly availability (day, start/end time, slot duration) |
+| `Patient` | Patient demographics and contact info |
+| `Appointment` | Scheduled appointments with conflict detection |
+| `Token` | Walk-in queue tokens with lifecycle tracking |
+| `Consultation` | Clinical notes, diagnosis, vitals, follow-up |
+| `Prescription` | Medicines linked to consultations |
+| `AuditLog` | Immutable audit trail |
+| `Notification` | User alerts and reminders |
+
+---
+
+## 📊 Resume Value
+
+Demonstrates:
+
+- Distributed systems with Kafka
+- Event-driven architecture
+- Real-time WebSocket communication
+- Enterprise-grade RBAC and audit trails
+- Advanced scheduling with conflict detection
+- Redis caching and live queue management
+- Clinical data modeling (consultations, prescriptions)
+- Scalable NestJS modular architecture
+- Comprehensive analytics and reporting
+
+---
+
+## 🚀 Getting Started
 
 ```bash
-# development
-$ npm run start
+# Server
+cd server
+npm install
+npx prisma generate
+npx prisma migrate dev --name init
+npm run start:dev
+# API docs: http://localhost:3001/api/docs
 
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+# Client
+cd client
+npm install
+npm run dev
+# Frontend: http://localhost:3000
 ```
 
-## Run tests
+---
 
-```bash
-# unit tests
-$ npm run test
+## 👨‍💻 Author
 
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Jaiganesh Tumkar\
+SDE | Full Stack Developer

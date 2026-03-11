@@ -1,0 +1,103 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateConsultationDto } from './dto/create-consultation.dto';
+import { PaginationDto, createPaginatedResponse } from '../common/dto/pagination.dto';
+
+@Injectable()
+export class ConsultationsService {
+    constructor(private prisma: PrismaService) { }
+
+    async create(dto: CreateConsultationDto) {
+        // Verify patient exists
+        const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId } });
+        if (!patient) throw new NotFoundException('Patient not found');
+
+        // Verify doctor exists
+        const doctor = await this.prisma.doctor.findUnique({ where: { id: dto.doctorId } });
+        if (!doctor) throw new NotFoundException('Doctor not found');
+
+        return this.prisma.consultation.create({
+            data: {
+                appointmentId: dto.appointmentId,
+                tokenId: dto.tokenId,
+                patientId: dto.patientId,
+                doctorId: dto.doctorId,
+                diagnosis: dto.diagnosis,
+                symptoms: dto.symptoms || [],
+                notes: dto.notes,
+                followUpDate: dto.followUpDate ? new Date(dto.followUpDate) : null,
+                vitals: dto.vitals || undefined,
+            },
+            include: {
+                patient: { select: { name: true, phone: true } },
+                doctor: { select: { name: true, specialization: true } },
+                prescriptions: true,
+            },
+        });
+    }
+
+    async findAll(query: PaginationDto & { patientId?: string; doctorId?: string }) {
+        const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc', patientId, doctorId } = query;
+        const skip = (page - 1) * limit;
+
+        const where = {
+            ...(patientId ? { patientId } : {}),
+            ...(doctorId ? { doctorId } : {}),
+        };
+
+        const [data, total] = await Promise.all([
+            this.prisma.consultation.findMany({
+                where,
+                skip,
+                take: limit,
+                orderBy: { [sortBy]: sortOrder },
+                include: {
+                    patient: { select: { name: true, phone: true } },
+                    doctor: { select: { name: true, specialization: true } },
+                    prescriptions: true,
+                },
+            }),
+            this.prisma.consultation.count({ where }),
+        ]);
+
+        return createPaginatedResponse(data, total, page, limit);
+    }
+
+    async findOne(id: string) {
+        const consultation = await this.prisma.consultation.findUnique({
+            where: { id },
+            include: {
+                patient: true,
+                doctor: { select: { id: true, name: true, specialization: true } },
+                appointment: true,
+                token: true,
+                prescriptions: true,
+            },
+        });
+        if (!consultation) throw new NotFoundException('Consultation not found');
+        return consultation;
+    }
+
+    async getPatientHistory(patientId: string, query: PaginationDto) {
+        const { page = 1, limit = 20 } = query;
+        const skip = (page - 1) * limit;
+
+        const where = { patientId };
+
+        const [data, total] = await Promise.all([
+            this.prisma.consultation.findMany({
+                where,
+                skip,
+                take: limit,
+                orderBy: { createdAt: 'desc' },
+                include: {
+                    doctor: { select: { name: true, specialization: true } },
+                    prescriptions: true,
+                },
+            }),
+            this.prisma.consultation.count({ where }),
+        ]);
+
+        return createPaginatedResponse(data, total, page, limit);
+    }
+}

@@ -1,0 +1,70 @@
+import {
+    WebSocketGateway,
+    WebSocketServer,
+    OnGatewayInit,
+    OnGatewayConnection,
+    OnGatewayDisconnect,
+} from '@nestjs/websockets';
+import { Logger } from '@nestjs/common';
+import { Server, Socket } from 'socket.io';
+
+@WebSocketGateway({
+    cors: {
+        origin: 'http://localhost:3000',
+        credentials: true,
+    },
+    namespace: '/queue',
+})
+export class QueueGateway
+    implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
+    @WebSocketServer()
+    server: Server;
+
+    private readonly logger = new Logger(QueueGateway.name);
+
+    afterInit() {
+        this.logger.log('WebSocket Gateway initialized');
+    }
+
+    handleConnection(client: Socket) {
+        this.logger.log(`Client connected: ${client.id}`);
+    }
+
+    handleDisconnect(client: Socket) {
+        this.logger.log(`Client disconnected: ${client.id}`);
+    }
+
+    // ─── Broadcast Events ──────────────────────────────────────────
+
+    emitTokenIssued(data: any) {
+        this.server.emit('token:issued', data);
+    }
+
+    emitTokenCalled(data: any) {
+        this.server.emit('token:called', data);
+    }
+
+    emitTokenCompleted(data: any) {
+        this.server.emit('token:completed', data);
+    }
+
+    emitTokenSkipped(data: any) {
+        this.server.emit('token:skipped', data);
+    }
+
+    emitQueueUpdate(doctorId: string, queue: any[]) {
+        this.server.emit(`queue:${doctorId}`, queue);
+    }
+
+    emitEmergency(data: any) {
+        this.server.emit('emergency', data);
+    }
+
+    emitAppointmentBooked(data: any) {
+        this.server.emit('appointment:booked', data);
+    }
+
+    emitAppointmentCancelled(data: any) {
+        this.server.emit('appointment:cancelled', data);
+    }
+}

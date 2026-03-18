@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 
@@ -15,4 +15,10 @@ export class CreateRoomDto {
     @IsUUID('4', { message: 'departmentId must be a valid UUID' })
     @IsNotEmpty({ message: 'Department ID is required' })
     departmentId: string;
+
+    @ApiProperty({ example: '1', description: 'Floor number, optional' })
+    @IsString({ message: 'Floor must be a string' })
+    @IsOptional()
+    @Transform(({ value }) => value?.trim())
+    floor?: string;
 }

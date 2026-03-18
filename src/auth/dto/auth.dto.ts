@@ -36,8 +36,8 @@ export class RegisterDto {
     @Transform(({ value }) => value?.trim())
     specialization?: string;
 
-    @ApiProperty({ example: 'DOCTOR', enum: ['DOCTOR', 'RECEPTIONIST', 'ADMIN'], required: false })
-    @IsEnum(['DOCTOR', 'RECEPTIONIST', 'ADMIN'], { message: 'Role must be DOCTOR, RECEPTIONIST, or ADMIN' })
+    @ApiProperty({ example: 'DOCTOR', enum: ['DOCTOR', 'RECEPTIONIST'], required: false })
+    @IsEnum(['DOCTOR', 'RECEPTIONIST'], { message: 'Role must be DOCTOR, RECEPTIONIST' })
     @IsOptional()
     role?: string;
 }

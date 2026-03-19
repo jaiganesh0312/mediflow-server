@@ -46,7 +46,7 @@ export class PrescriptionsService {
                 consultation: {
                     include: {
                         patient: { select: { name: true, phone: true } },
-                        doctor: { select: { name: true, specialization: true } },
+                        user: { select: { name: true, specialization: true } },
                     },
                 },
             },
@@ -80,7 +80,7 @@ export class PrescriptionsService {
                             id: true,
                             diagnosis: true,
                             createdAt: true,
-                            doctor: { select: { name: true } },
+                            user: { select: { name: true } },
                         },
                     },
                 },

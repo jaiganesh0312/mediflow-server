@@ -2,7 +2,7 @@ import { IsEnum, IsInt, IsNotEmpty, Max, Min } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsTimeFormat } from '../../common/validators/custom-validators';
 
-export class CreateDoctorAvailabilityDto {
+export class CreateUserAvailabilityDto {
     @ApiProperty({
         example: 'MONDAY',
         enum: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'],

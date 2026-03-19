@@ -20,30 +20,30 @@ export class TokensController {
         return this.tokensService.issueToken(dto);
     }
 
-    @Get('queue/:doctorId')
-    @ApiOperation({ summary: 'Get token queue for a doctor' })
+    @Get('queue/:userId')
+    @ApiOperation({ summary: 'Get token queue for a user' })
     @ApiQuery({ name: 'date', required: false, example: '2026-03-08' })
-    getQueue(@Param('doctorId') doctorId: string, @Query('date') date?: string) {
-        return this.tokensService.getQueue(doctorId, date);
+    getQueue(@Param('userId') userId: string, @Query('date') date?: string) {
+        return this.tokensService.getQueue(userId, date);
     }
 
-    @Get('serving/:doctorId')
+    @Get('serving/:userId')
     @ApiOperation({ summary: 'Get currently serving token' })
-    getServing(@Param('doctorId') doctorId: string) {
-        return this.tokensService.getServing(doctorId);
+    getServing(@Param('userId') userId: string) {
+        return this.tokensService.getServing(userId);
     }
 
-    @Get('stats/:doctorId')
+    @Get('stats/:userId')
     @ApiOperation({ summary: 'Get token queue stats' })
-    getStats(@Param('doctorId') doctorId: string) {
-        return this.tokensService.getStats(doctorId);
+    getStats(@Param('userId') userId: string) {
+        return this.tokensService.getStats(userId);
     }
 
     @Patch(':id/call')
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('ADMIN', 'DOCTOR')
     @ApiBearerAuth()
-    @ApiOperation({ summary: 'Call next token (Doctor/Admin)' })
+    @ApiOperation({ summary: 'Call next token (User/Admin)' })
     call(@Param('id') id: string) {
         return this.tokensService.callNext(id);
     }
@@ -52,7 +52,7 @@ export class TokensController {
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('ADMIN', 'DOCTOR')
     @ApiBearerAuth()
-    @ApiOperation({ summary: 'Complete consultation (Doctor/Admin)' })
+    @ApiOperation({ summary: 'Complete consultation (User/Admin)' })
     complete(@Param('id') id: string) {
         return this.tokensService.completeToken(id);
     }

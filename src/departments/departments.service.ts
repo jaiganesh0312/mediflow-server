@@ -24,7 +24,7 @@ export class DepartmentsService {
         return this.prisma.department.findMany({
             include: {
                 rooms: true,
-                _count: { select: { doctors: true } },
+                _count: { select: { users: true } },
             },
         });
     }
@@ -34,7 +34,7 @@ export class DepartmentsService {
             where: { id },
             include: {
                 rooms: true,
-                doctors: {
+                users: {
                     select: {
                         id: true,
                         name: true,

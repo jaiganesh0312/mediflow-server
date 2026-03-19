@@ -8,9 +8,9 @@ export class CreateTokenDto {
     patientId: string;
 
     @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
-    @IsUUID('4', { message: 'doctorId must be a valid UUID' })
-    @IsNotEmpty({ message: 'Doctor ID is required' })
-    doctorId: string;
+    @IsUUID('4', { message: 'userId must be a valid UUID' })
+    @IsNotEmpty({ message: 'User ID is required' })
+    userId: string;
 
     @ApiProperty({ example: false, required: false, description: 'Flag for emergency walk-in' })
     @IsBoolean({ message: 'isEmergency must be true or false' })

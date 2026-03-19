@@ -1,17 +1,17 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
-import { CreateDoctorAvailabilityDto } from './dto/create-availability.dto';
+import { CreateUserAvailabilityDto } from './dto/create-availability.dto';
 
 @Injectable()
-export class DoctorsService {
+export class UsersService {
     constructor(
         private prisma: PrismaService,
         private redis: RedisService,
     ) { }
 
     async findAll(departmentId?: string) {
-        return this.prisma.doctor.findMany({
+        return this.prisma.user.findMany({
             where: {
                 ...(departmentId ? { departmentId } : {}),
                 isActive: true,
@@ -29,7 +29,7 @@ export class DoctorsService {
     }
 
     async findOne(id: string) {
-        const doctor = await this.prisma.doctor.findUnique({
+        const user = await this.prisma.user.findUnique({
             where: { id },
             select: {
                 id: true,
@@ -42,18 +42,18 @@ export class DoctorsService {
                 availability: true,
             },
         });
-        if (!doctor) {
-            throw new NotFoundException('Doctor not found');
+        if (!user) {
+            throw new NotFoundException('User not found');
         }
-        return doctor;
+        return user;
     }
 
     async update(id: string, data: { roomNumber?: string; specialization?: string; isActive?: boolean }) {
-        const doctor = await this.prisma.doctor.findUnique({ where: { id } });
-        if (!doctor) {
-            throw new NotFoundException('Doctor not found');
+        const user = await this.prisma.user.findUnique({ where: { id } });
+        if (!user) {
+            throw new NotFoundException('User not found');
         }
-        return this.prisma.doctor.update({
+        return this.prisma.user.update({
             where: { id },
             data,
             select: {
@@ -69,16 +69,16 @@ export class DoctorsService {
 
     // ─── Availability ───────────────────────────────────────────────
 
-    async setAvailability(doctorId: string, dto: CreateDoctorAvailabilityDto) {
-        const doctor = await this.prisma.doctor.findUnique({ where: { id: doctorId } });
-        if (!doctor) {
-            throw new NotFoundException('Doctor not found');
+    async setAvailability(userId: string, dto: CreateUserAvailabilityDto) {
+        const user = await this.prisma.user.findUnique({ where: { id: userId } });
+        if (!user) {
+            throw new NotFoundException('User not found');
         }
 
-        return this.prisma.doctorAvailability.upsert({
+        return this.prisma.userAvailability.upsert({
             where: {
-                doctorId_dayOfWeek: {
-                    doctorId,
+                userId_dayOfWeek: {
+                    userId,
                     dayOfWeek: dto.dayOfWeek as any,
                 },
             },
@@ -88,7 +88,7 @@ export class DoctorsService {
                 slotDurationMin: dto.slotDurationMin,
             },
             create: {
-                doctorId,
+                userId,
                 dayOfWeek: dto.dayOfWeek as any,
                 startTime: dto.startTime,
                 endTime: dto.endTime,
@@ -97,35 +97,35 @@ export class DoctorsService {
         });
     }
 
-    async getAvailability(doctorId: string) {
-        return this.prisma.doctorAvailability.findMany({
-            where: { doctorId },
+    async getAvailability(userId: string) {
+        return this.prisma.userAvailability.findMany({
+            where: { userId },
             orderBy: { dayOfWeek: 'asc' },
         });
     }
 
     // ─── Slot Generation ───────────────────────────────────────────
 
-    async getAvailableSlots(doctorId: string, date: string) {
+    async getAvailableSlots(userId: string, date: string) {
         // Check Redis cache first
-        const cached = await this.redis.getCachedSlots(doctorId, date);
+        const cached = await this.redis.getCachedSlots(userId, date);
         if (cached) return cached;
 
         const dateObj = new Date(date);
         const dayNames = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
         const dayOfWeek = dayNames[dateObj.getUTCDay()];
 
-        const availability = await this.prisma.doctorAvailability.findUnique({
+        const availability = await this.prisma.userAvailability.findUnique({
             where: {
-                doctorId_dayOfWeek: {
-                    doctorId,
+                userId_dayOfWeek: {
+                    userId,
                     dayOfWeek: dayOfWeek as any,
                 },
             },
         });
 
         if (!availability) {
-            return { date, dayOfWeek, slots: [], message: 'Doctor not available on this day' };
+            return { date, dayOfWeek, slots: [], message: 'User not available on this day' };
         }
 
         // Generate all possible slots
@@ -135,10 +135,10 @@ export class DoctorsService {
             availability.slotDurationMin,
         );
 
-        // Get booked appointments for this doctor on this date
+        // Get booked appointments for this user on this date
         const bookedAppointments = await this.prisma.appointment.findMany({
             where: {
-                doctorId,
+                userId,
                 date: dateObj,
                 status: 'BOOKED',
             },
@@ -153,7 +153,7 @@ export class DoctorsService {
         }));
 
         // Cache in Redis
-        await this.redis.cacheSlots(doctorId, date, slots);
+        await this.redis.cacheSlots(userId, date, slots);
 
         return { date, dayOfWeek, slots };
     }

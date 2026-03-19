@@ -19,15 +19,15 @@ export class AppointmentsController {
 
     @Get()
     @ApiOperation({ summary: 'List appointments' })
-    @ApiQuery({ name: 'doctorId', required: false })
+    @ApiQuery({ name: 'userId', required: false })
     @ApiQuery({ name: 'date', required: false, example: '2026-03-10' })
     @ApiQuery({ name: 'status', required: false, enum: ['BOOKED', 'CANCELLED', 'COMPLETED', 'NO_SHOW'] })
     findAll(
-        @Query('doctorId') doctorId?: string,
+        @Query('userId') userId?: string,
         @Query('date') date?: string,
         @Query('status') status?: string,
     ) {
-        return this.appointmentsService.findAll(doctorId, date, status);
+        return this.appointmentsService.findAll(userId, date, status);
     }
 
     @Get(':id')
@@ -49,7 +49,7 @@ export class AppointmentsController {
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('ADMIN', 'DOCTOR')
     @ApiBearerAuth()
-    @ApiOperation({ summary: 'Mark appointment as completed (Doctor/Admin)' })
+    @ApiOperation({ summary: 'Mark appointment as completed (User/Admin)' })
     complete(@Param('id') id: string) {
         return this.appointmentsService.complete(id);
     }

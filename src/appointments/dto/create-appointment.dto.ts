@@ -10,9 +10,9 @@ export class CreateAppointmentDto {
     patientId: string;
 
     @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
-    @IsUUID('4', { message: 'doctorId must be a valid UUID' })
-    @IsNotEmpty({ message: 'Doctor ID is required' })
-    doctorId: string;
+    @IsUUID('4', { message: 'userId must be a valid UUID' })
+    @IsNotEmpty({ message: 'User ID is required' })
+    userId: string;
 
     @ApiProperty({ example: '2026-03-10', description: 'YYYY-MM-DD, must not be in the past' })
     @IsDateFormat()

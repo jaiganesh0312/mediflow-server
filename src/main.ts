@@ -61,7 +61,7 @@ async function bootstrap() {
     .addTag('Auth', 'Authentication & Registration')
     .addTag('Departments', 'Department management')
     .addTag('Rooms', 'Room management')
-    .addTag('Doctors', 'Doctor profiles & availability')
+    .addTag('Users', 'User profiles & availability')
     .addTag('Patients', 'Patient registration & lookup')
     .addTag('Appointments', 'Appointment booking & management')
     .addTag('Tokens', 'Token queue management')

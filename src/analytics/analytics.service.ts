@@ -9,7 +9,7 @@ export class AnalyticsService {
         private redis: RedisService,
     ) { }
 
-    async getWaitTimeAnalytics(doctorId?: string, date?: string) {
+    async getWaitTimeAnalytics(userId?: string, date?: string) {
         const dateObj = date ? new Date(date) : new Date();
         dateObj.setHours(0, 0, 0, 0);
 
@@ -17,7 +17,7 @@ export class AnalyticsService {
             date: dateObj,
             status: 'COMPLETED' as const,
             calledAt: { not: null },
-            ...(doctorId ? { doctorId } : {}),
+            ...(userId ? { userId } : {}),
         };
 
         const tokens = await this.prisma.token.findMany({
@@ -26,8 +26,8 @@ export class AnalyticsService {
                 createdAt: true,
                 calledAt: true,
                 completedAt: true,
-                doctorId: true,
-                doctor: { select: { name: true } },
+                userId: true,
+                user: { select: { name: true } },
             },
         });
 
@@ -53,11 +53,11 @@ export class AnalyticsService {
         };
     }
 
-    async getDoctorLoad(date?: string) {
+    async getUserLoad(date?: string) {
         const dateObj = date ? new Date(date) : new Date();
         dateObj.setHours(0, 0, 0, 0);
 
-        const doctors = await this.prisma.doctor.findMany({
+        const users = await this.prisma.user.findMany({
             where: { isActive: true, isDeleted: false },
             select: {
                 id: true,
@@ -73,21 +73,21 @@ export class AnalyticsService {
         });
 
         const results = await Promise.all(
-            doctors.map(async (doctor) => {
-                const avgTime = await this.redis.getAvgTime(doctor.id);
+            users.map(async (user) => {
+                const avgTime = await this.redis.getAvgTime(user.id);
                 const completed = await this.prisma.token.count({
-                    where: { doctorId: doctor.id, date: dateObj, status: 'COMPLETED' },
+                    where: { userId: user.id, date: dateObj, status: 'COMPLETED' },
                 });
                 const waiting = await this.prisma.token.count({
-                    where: { doctorId: doctor.id, date: dateObj, status: 'WAITING' },
+                    where: { userId: user.id, date: dateObj, status: 'WAITING' },
                 });
 
                 return {
-                    doctorId: doctor.id,
-                    name: doctor.name,
-                    specialization: doctor.specialization,
-                    appointments: doctor._count.appointments,
-                    totalTokens: doctor._count.tokens,
+                    userId: user.id,
+                    name: user.name,
+                    specialization: user.specialization,
+                    appointments: user._count.appointments,
+                    totalTokens: user._count.tokens,
                     completed,
                     waiting,
                     avgConsultationMin: avgTime,
@@ -95,7 +95,7 @@ export class AnalyticsService {
             }),
         );
 
-        return { date: dateObj, doctors: results };
+        return { date: dateObj, users: results };
     }
 
     async getPeakHours(date?: string) {

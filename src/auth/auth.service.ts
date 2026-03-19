@@ -12,7 +12,7 @@ export class AuthService {
     ) { }
 
     async register(dto: RegisterDto) {
-        const existing = await this.prisma.doctor.findUnique({
+        const existing = await this.prisma.user.findUnique({
             where: { email: dto.email },
         });
         if (existing) {
@@ -21,7 +21,7 @@ export class AuthService {
 
         const hashedPassword = await bcrypt.hash(dto.password, 10);
 
-        const doctor = await this.prisma.doctor.create({
+        const user = await this.prisma.user.create({
             data: {
                 name: dto.name,
                 email: dto.email,
@@ -41,39 +41,39 @@ export class AuthService {
         });
 
         const token = this.jwtService.sign({
-            sub: doctor.id,
-            email: doctor.email,
-            role: doctor.role,
+            sub: user.id,
+            email: user.email,
+            role: user.role,
         });
 
-        return { user: doctor, accessToken: token };
+        return { user: user, accessToken: token };
     }
 
     async login(dto: LoginDto) {
-        const doctor = await this.prisma.doctor.findUnique({
+        const user = await this.prisma.user.findUnique({
             where: { email: dto.email },
         });
-        if (!doctor) {
+        if (!user) {
             throw new UnauthorizedException('Invalid credentials');
         }
 
-        const passwordValid = await bcrypt.compare(dto.password, doctor.password);
+        const passwordValid = await bcrypt.compare(dto.password, user.password);
         if (!passwordValid) {
             throw new UnauthorizedException('Invalid credentials');
         }
 
         const token = this.jwtService.sign({
-            sub: doctor.id,
-            email: doctor.email,
-            role: doctor.role,
+            sub: user.id,
+            email: user.email,
+            role: user.role,
         });
 
         return {
             user: {
-                id: doctor.id,
-                name: doctor.name,
-                email: doctor.email,
-                role: doctor.role,
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
             },
             accessToken: token,
         };

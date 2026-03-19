@@ -24,7 +24,7 @@ export class SeederService implements OnModuleInit {
     const name = this.configService.get<string>('ADMIN_NAME') || 'System Administrator';
 
     try {
-      const existingAdmin = await this.prisma.doctor.findUnique({
+      const existingAdmin = await this.prisma.user.findUnique({
         where: { email },
       });
 
@@ -49,7 +49,7 @@ export class SeederService implements OnModuleInit {
 
       const hashedPassword = await bcrypt.hash(password, 10);
 
-      const admin = await this.prisma.doctor.create({
+      const admin = await this.prisma.user.create({
         data: {
           name,
           email,

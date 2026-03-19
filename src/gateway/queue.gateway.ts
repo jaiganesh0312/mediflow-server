@@ -52,8 +52,8 @@ export class QueueGateway
         this.server.emit('token:skipped', data);
     }
 
-    emitQueueUpdate(doctorId: string, queue: any[]) {
-        this.server.emit(`queue:${doctorId}`, queue);
+    emitQueueUpdate(userId: string, queue: any[]) {
+        this.server.emit(`queue:${userId}`, queue);
     }
 
     emitEmergency(data: any) {

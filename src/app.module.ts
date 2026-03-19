@@ -15,7 +15,7 @@ import { AuthModule } from './auth/auth.module';
 // Feature modules
 import { DepartmentsModule } from './departments/departments.module';
 import { RoomsModule } from './rooms/rooms.module';
-import { DoctorsModule } from './doctors/doctors.module';
+import { UsersModule } from './users/users.module';
 import { PatientsModule } from './patients/patients.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { TokensModule } from './tokens/tokens.module';
@@ -52,7 +52,7 @@ import { SeederModule } from './seeder/seeder.module';
     // Features
     DepartmentsModule,
     RoomsModule,
-    DoctorsModule,
+    UsersModule,
     PatientsModule,
     AppointmentsModule,
     TokensModule,

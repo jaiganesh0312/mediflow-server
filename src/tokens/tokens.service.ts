@@ -13,19 +13,19 @@ export class TokensService {
     ) { }
 
     async issueToken(dto: CreateTokenDto) {
-        // Verify patient and doctor
+        // Verify patient and user
         const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId } });
         if (!patient) throw new NotFoundException('Patient not found');
 
-        const doctor = await this.prisma.doctor.findUnique({ where: { id: dto.doctorId } });
-        if (!doctor) throw new NotFoundException('Doctor not found');
+        const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
+        if (!user) throw new NotFoundException('User not found');
 
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
-        // Get the last token number for this doctor today
+        // Get the last token number for this user today
         const lastToken = await this.prisma.token.findFirst({
-            where: { doctorId: dto.doctorId, date: today },
+            where: { userId: dto.userId, date: today },
             orderBy: { createdAt: 'desc' },
         });
 
@@ -38,25 +38,25 @@ export class TokensService {
             data: {
                 tokenNumber,
                 patientId: dto.patientId,
-                doctorId: dto.doctorId,
+                userId: dto.userId,
                 date: today,
                 isEmergency: dto.isEmergency || false,
             },
             include: {
                 patient: { select: { name: true, phone: true } },
-                doctor: { select: { name: true, roomNumber: true } },
+                user: { select: { name: true, roomNumber: true } },
             },
         });
 
         // Update Redis queue
-        await this.updateRedisQueue(dto.doctorId, today.toISOString().split('T')[0]);
+        await this.updateRedisQueue(dto.userId, today.toISOString().split('T')[0]);
 
         // Emit Kafka event
         await this.kafka.emit('token.issued', {
             id: token.id,
             tokenNumber: token.tokenNumber,
             patientName: token.patient.name,
-            doctorName: token.doctor.name,
+            userName: token.user.name,
             isEmergency: token.isEmergency,
             timestamp: new Date().toISOString(),
         });
@@ -66,7 +66,7 @@ export class TokensService {
                 tokenId: token.id,
                 tokenNumber: token.tokenNumber,
                 patientName: token.patient.name,
-                doctorName: token.doctor.name,
+                userName: token.user.name,
                 timestamp: new Date().toISOString(),
             });
         }
@@ -74,16 +74,16 @@ export class TokensService {
         return token;
     }
 
-    async getQueue(doctorId: string, date?: string) {
+    async getQueue(userId: string, date?: string) {
         const dateStr = date || new Date().toISOString().split('T')[0];
         const dateObj = new Date(dateStr);
 
         // Try Redis cache first
-        const cached = await this.redis.getQueue(doctorId, dateStr);
+        const cached = await this.redis.getQueue(userId, dateStr);
         if (cached) return cached;
 
         const tokens = await this.prisma.token.findMany({
-            where: { doctorId, date: dateObj },
+            where: { userId, date: dateObj },
             include: {
                 patient: { select: { name: true, phone: true } },
             },
@@ -94,7 +94,7 @@ export class TokensService {
         });
 
         // Cache in Redis
-        await this.redis.setQueue(doctorId, dateStr, tokens);
+        await this.redis.setQueue(userId, dateStr, tokens);
 
         return tokens;
     }
@@ -102,7 +102,7 @@ export class TokensService {
     async callNext(tokenId: string) {
         const token = await this.prisma.token.findUnique({
             where: { id: tokenId },
-            include: { patient: { select: { name: true } }, doctor: { select: { name: true } } },
+            include: { patient: { select: { name: true } }, user: { select: { name: true } } },
         });
         if (!token) throw new NotFoundException('Token not found');
         if (token.status !== 'WAITING') {
@@ -114,12 +114,12 @@ export class TokensService {
             data: { status: 'IN_PROGRESS' },
             include: {
                 patient: { select: { name: true, phone: true } },
-                doctor: { select: { name: true, roomNumber: true } },
+                user: { select: { name: true, roomNumber: true } },
             },
         });
 
         // Update Redis - set currently serving
-        await this.redis.setServing(token.doctorId, {
+        await this.redis.setServing(token.userId, {
             tokenId: updated.id,
             tokenNumber: updated.tokenNumber,
             patientName: updated.patient.name,
@@ -127,15 +127,15 @@ export class TokensService {
 
         // Update Redis queue
         const dateStr = token.date.toISOString().split('T')[0];
-        await this.updateRedisQueue(token.doctorId, dateStr);
+        await this.updateRedisQueue(token.userId, dateStr);
 
         // Emit Kafka event
         await this.kafka.emit('token.called', {
             id: updated.id,
             tokenNumber: updated.tokenNumber,
             patientName: updated.patient.name,
-            doctorName: updated.doctor.name,
-            roomNumber: updated.doctor.roomNumber,
+            userName: updated.user.name,
+            roomNumber: updated.user.roomNumber,
             timestamp: new Date().toISOString(),
         });
 
@@ -154,7 +154,7 @@ export class TokensService {
             data: { status: 'COMPLETED' },
             include: {
                 patient: { select: { name: true } },
-                doctor: { select: { name: true } },
+                user: { select: { name: true } },
             },
         });
 
@@ -162,20 +162,20 @@ export class TokensService {
         const durationMin = Math.round(
             (new Date().getTime() - token.updatedAt.getTime()) / 60000,
         );
-        await this.redis.updateAvgTime(token.doctorId, durationMin);
+        await this.redis.updateAvgTime(token.userId, durationMin);
 
         // Clear serving
-        await this.redis.clearServing(token.doctorId);
+        await this.redis.clearServing(token.userId);
 
         // Update Redis queue
         const dateStr = token.date.toISOString().split('T')[0];
-        await this.updateRedisQueue(token.doctorId, dateStr);
+        await this.updateRedisQueue(token.userId, dateStr);
 
         await this.kafka.emit('token.completed', {
             id: updated.id,
             tokenNumber: updated.tokenNumber,
             patientName: updated.patient.name,
-            doctorName: updated.doctor.name,
+            userName: updated.user.name,
             durationMin,
             timestamp: new Date().toISOString(),
         });
@@ -195,36 +195,36 @@ export class TokensService {
             data: { status: 'SKIPPED' },
             include: {
                 patient: { select: { name: true } },
-                doctor: { select: { name: true } },
+                user: { select: { name: true } },
             },
         });
 
         if (token.status === 'IN_PROGRESS') {
-            await this.redis.clearServing(token.doctorId);
+            await this.redis.clearServing(token.userId);
         }
 
         const dateStr = token.date.toISOString().split('T')[0];
-        await this.updateRedisQueue(token.doctorId, dateStr);
+        await this.updateRedisQueue(token.userId, dateStr);
 
         await this.kafka.emit('token.skipped', {
             id: updated.id,
             tokenNumber: updated.tokenNumber,
             patientName: updated.patient.name,
-            doctorName: updated.doctor.name,
+            userName: updated.user.name,
             timestamp: new Date().toISOString(),
         });
 
         return updated;
     }
 
-    async getServing(doctorId: string) {
-        const cached = await this.redis.getServing(doctorId);
+    async getServing(userId: string) {
+        const cached = await this.redis.getServing(userId);
         if (cached) return cached;
 
         // Fallback to DB
         const serving = await this.prisma.token.findFirst({
             where: {
-                doctorId,
+                userId,
                 status: 'IN_PROGRESS',
                 date: new Date(new Date().toISOString().split('T')[0]),
             },
@@ -234,16 +234,16 @@ export class TokensService {
         return serving;
     }
 
-    async getStats(doctorId: string) {
+    async getStats(userId: string) {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
         const [total, waiting, completed, skipped, avgTime] = await Promise.all([
-            this.prisma.token.count({ where: { doctorId, date: today } }),
-            this.prisma.token.count({ where: { doctorId, date: today, status: 'WAITING' } }),
-            this.prisma.token.count({ where: { doctorId, date: today, status: 'COMPLETED' } }),
-            this.prisma.token.count({ where: { doctorId, date: today, status: 'SKIPPED' } }),
-            this.redis.getAvgTime(doctorId),
+            this.prisma.token.count({ where: { userId, date: today } }),
+            this.prisma.token.count({ where: { userId, date: today, status: 'WAITING' } }),
+            this.prisma.token.count({ where: { userId, date: today, status: 'COMPLETED' } }),
+            this.prisma.token.count({ where: { userId, date: today, status: 'SKIPPED' } }),
+            this.redis.getAvgTime(userId),
         ]);
 
         return {
@@ -256,12 +256,12 @@ export class TokensService {
         };
     }
 
-    private async updateRedisQueue(doctorId: string, dateStr: string) {
+    private async updateRedisQueue(userId: string, dateStr: string) {
         const tokens = await this.prisma.token.findMany({
-            where: { doctorId, date: new Date(dateStr) },
+            where: { userId, date: new Date(dateStr) },
             include: { patient: { select: { name: true, phone: true } } },
             orderBy: [{ isEmergency: 'desc' }, { createdAt: 'asc' }],
         });
-        await this.redis.setQueue(doctorId, dateStr, tokens);
+        await this.redis.setQueue(userId, dateStr, tokens);
     }
 }

@@ -56,7 +56,7 @@ export class PatientsService {
                     orderBy: { date: 'desc' },
                     take: 10,
                     include: {
-                        doctor: { select: { name: true, specialization: true } },
+                        user: { select: { name: true, specialization: true } },
                     },
                 },
                 tokens: {

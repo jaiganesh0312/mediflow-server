@@ -19,10 +19,10 @@ export class CreateConsultationDto {
     @IsNotEmpty({ message: 'Patient ID is required' })
     patientId: string;
 
-    @ApiProperty({ example: 'doctor-uuid' })
-    @IsUUID('4', { message: 'doctorId must be a valid UUID' })
-    @IsNotEmpty({ message: 'Doctor ID is required' })
-    doctorId: string;
+    @ApiProperty({ example: 'user-uuid' })
+    @IsUUID('4', { message: 'userId must be a valid UUID' })
+    @IsNotEmpty({ message: 'User ID is required' })
+    userId: string;
 
     @ApiPropertyOptional({ example: 'Acute bronchitis' })
     @IsString()

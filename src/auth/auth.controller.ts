@@ -9,7 +9,7 @@ export class AuthController {
     constructor(private authService: AuthService) { }
 
     @Post('register')
-    @ApiOperation({ summary: 'Register a new doctor/staff' })
+    @ApiOperation({ summary: 'Register a new user/staff' })
     register(@Body() dto: RegisterDto) {
         return this.authService.register(dto);
     }

@@ -12,16 +12,16 @@ export class ConsultationsService {
         const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId } });
         if (!patient) throw new NotFoundException('Patient not found');
 
-        // Verify doctor exists
-        const doctor = await this.prisma.doctor.findUnique({ where: { id: dto.doctorId } });
-        if (!doctor) throw new NotFoundException('Doctor not found');
+        // Verify user exists
+        const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
+        if (!user) throw new NotFoundException('User not found');
 
         return this.prisma.consultation.create({
             data: {
                 appointmentId: dto.appointmentId,
                 tokenId: dto.tokenId,
                 patientId: dto.patientId,
-                doctorId: dto.doctorId,
+                userId: dto.userId,
                 diagnosis: dto.diagnosis,
                 symptoms: dto.symptoms || [],
                 notes: dto.notes,
@@ -30,19 +30,19 @@ export class ConsultationsService {
             },
             include: {
                 patient: { select: { name: true, phone: true } },
-                doctor: { select: { name: true, specialization: true } },
+                user: { select: { name: true, specialization: true } },
                 prescriptions: true,
             },
         });
     }
 
-    async findAll(query: PaginationDto & { patientId?: string; doctorId?: string }) {
-        const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc', patientId, doctorId } = query;
+    async findAll(query: PaginationDto & { patientId?: string; userId?: string }) {
+        const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc', patientId, userId } = query;
         const skip = (page - 1) * limit;
 
         const where = {
             ...(patientId ? { patientId } : {}),
-            ...(doctorId ? { doctorId } : {}),
+            ...(userId ? { userId } : {}),
         };
 
         const [data, total] = await Promise.all([
@@ -53,7 +53,7 @@ export class ConsultationsService {
                 orderBy: { [sortBy]: sortOrder },
                 include: {
                     patient: { select: { name: true, phone: true } },
-                    doctor: { select: { name: true, specialization: true } },
+                    user: { select: { name: true, specialization: true } },
                     prescriptions: true,
                 },
             }),
@@ -68,7 +68,7 @@ export class ConsultationsService {
             where: { id },
             include: {
                 patient: true,
-                doctor: { select: { id: true, name: true, specialization: true } },
+                user: { select: { id: true, name: true, specialization: true } },
                 appointment: true,
                 token: true,
                 prescriptions: true,
@@ -91,7 +91,7 @@ export class ConsultationsService {
                 take: limit,
                 orderBy: { createdAt: 'desc' },
                 include: {
-                    doctor: { select: { name: true, specialization: true } },
+                    user: { select: { name: true, specialization: true } },
                     prescriptions: true,
                 },
             }),

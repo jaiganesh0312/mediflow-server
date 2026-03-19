@@ -16,7 +16,7 @@ export class ConsultationsController {
 
     @Post()
     @Roles('DOCTOR', 'ADMIN')
-    @ApiOperation({ summary: 'Create consultation (Doctor/Admin only)' })
+    @ApiOperation({ summary: 'Create consultation (User/Admin only)' })
     create(@Body() dto: CreateConsultationDto) {
         return this.consultationsService.create(dto);
     }
@@ -24,13 +24,13 @@ export class ConsultationsController {
     @Get()
     @ApiOperation({ summary: 'List consultations with pagination' })
     @ApiQuery({ name: 'patientId', required: false })
-    @ApiQuery({ name: 'doctorId', required: false })
+    @ApiQuery({ name: 'userId', required: false })
     findAll(
         @Query() pagination: PaginationDto,
         @Query('patientId') patientId?: string,
-        @Query('doctorId') doctorId?: string,
+        @Query('userId') userId?: string,
     ) {
-        return this.consultationsService.findAll({ ...pagination, patientId, doctorId });
+        return this.consultationsService.findAll({ ...pagination, patientId, userId });
     }
 
     @Get('patient/:patientId/history')

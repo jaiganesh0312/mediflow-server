@@ -15,17 +15,17 @@ export class AnalyticsController {
 
     @Get('wait-times')
     @ApiOperation({ summary: 'Get wait time analytics' })
-    @ApiQuery({ name: 'doctorId', required: false })
+    @ApiQuery({ name: 'userId', required: false })
     @ApiQuery({ name: 'date', required: false, example: '2026-03-08' })
-    getWaitTimes(@Query('doctorId') doctorId?: string, @Query('date') date?: string) {
-        return this.analyticsService.getWaitTimeAnalytics(doctorId, date);
+    getWaitTimes(@Query('userId') userId?: string, @Query('date') date?: string) {
+        return this.analyticsService.getWaitTimeAnalytics(userId, date);
     }
 
-    @Get('doctor-load')
-    @ApiOperation({ summary: 'Get doctor load distribution' })
+    @Get('user-load')
+    @ApiOperation({ summary: 'Get user load distribution' })
     @ApiQuery({ name: 'date', required: false, example: '2026-03-08' })
-    getDoctorLoad(@Query('date') date?: string) {
-        return this.analyticsService.getDoctorLoad(date);
+    getUserLoad(@Query('date') date?: string) {
+        return this.analyticsService.getUserLoad(date);
     }
 
     @Get('peak-hours')

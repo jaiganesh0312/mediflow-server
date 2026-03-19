@@ -16,7 +16,7 @@ export class PrescriptionsController {
 
     @Post()
     @Roles('DOCTOR', 'ADMIN')
-    @ApiOperation({ summary: 'Create prescription (Doctor/Admin only)' })
+    @ApiOperation({ summary: 'Create prescription (User/Admin only)' })
     create(@Body() dto: CreatePrescriptionDto) {
         return this.prescriptionsService.create(dto);
     }

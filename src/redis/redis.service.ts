@@ -38,44 +38,44 @@ export class RedisService implements OnModuleDestroy {
 
     // ─── Queue Operations ───────────────────────────────────────────
 
-    async setQueue(doctorId: string, date: string, tokens: any[]): Promise<void> {
+    async setQueue(userId: string, date: string, tokens: any[]): Promise<void> {
         if (!this.isConnected) return;
-        const key = `queue:doctor:${doctorId}:${date}`;
+        const key = `queue:user:${userId}:${date}`;
         await this.client.set(key, JSON.stringify(tokens), 'EX', 86400); // 24h TTL
     }
 
-    async getQueue(doctorId: string, date: string): Promise<any[] | null> {
+    async getQueue(userId: string, date: string): Promise<any[] | null> {
         if (!this.isConnected) return null;
-        const key = `queue:doctor:${doctorId}:${date}`;
+        const key = `queue:user:${userId}:${date}`;
         const data = await this.client.get(key);
         return data ? JSON.parse(data) : null;
     }
 
     // ─── Currently Serving ──────────────────────────────────────────
 
-    async setServing(doctorId: string, tokenData: any): Promise<void> {
+    async setServing(userId: string, tokenData: any): Promise<void> {
         if (!this.isConnected) return;
-        const key = `doctor:${doctorId}:serving`;
+        const key = `user:${userId}:serving`;
         await this.client.set(key, JSON.stringify(tokenData), 'EX', 86400);
     }
 
-    async getServing(doctorId: string): Promise<any | null> {
+    async getServing(userId: string): Promise<any | null> {
         if (!this.isConnected) return null;
-        const key = `doctor:${doctorId}:serving`;
+        const key = `user:${userId}:serving`;
         const data = await this.client.get(key);
         return data ? JSON.parse(data) : null;
     }
 
-    async clearServing(doctorId: string): Promise<void> {
+    async clearServing(userId: string): Promise<void> {
         if (!this.isConnected) return;
-        await this.client.del(`doctor:${doctorId}:serving`);
+        await this.client.del(`user:${userId}:serving`);
     }
 
     // ─── Average Consultation Time ──────────────────────────────────
 
-    async updateAvgTime(doctorId: string, durationMin: number): Promise<void> {
+    async updateAvgTime(userId: string, durationMin: number): Promise<void> {
         if (!this.isConnected) return;
-        const key = `doctor:${doctorId}:avg_time`;
+        const key = `user:${userId}:avg_time`;
         const current = await this.client.get(key);
         if (current) {
             const { total, count } = JSON.parse(current);
@@ -86,9 +86,9 @@ export class RedisService implements OnModuleDestroy {
         }
     }
 
-    async getAvgTime(doctorId: string): Promise<number | null> {
+    async getAvgTime(userId: string): Promise<number | null> {
         if (!this.isConnected) return null;
-        const key = `doctor:${doctorId}:avg_time`;
+        const key = `user:${userId}:avg_time`;
         const data = await this.client.get(key);
         if (!data) return null;
         const { total, count } = JSON.parse(data);
@@ -97,21 +97,21 @@ export class RedisService implements OnModuleDestroy {
 
     // ─── Slot Cache ─────────────────────────────────────────────────
 
-    async cacheSlots(doctorId: string, date: string, slots: any[]): Promise<void> {
+    async cacheSlots(userId: string, date: string, slots: any[]): Promise<void> {
         if (!this.isConnected) return;
-        const key = `slot:doctor:${doctorId}:${date}`;
+        const key = `slot:user:${userId}:${date}`;
         await this.client.set(key, JSON.stringify(slots), 'EX', 3600); // 1h TTL
     }
 
-    async getCachedSlots(doctorId: string, date: string): Promise<any[] | null> {
+    async getCachedSlots(userId: string, date: string): Promise<any[] | null> {
         if (!this.isConnected) return null;
-        const key = `slot:doctor:${doctorId}:${date}`;
+        const key = `slot:user:${userId}:${date}`;
         const data = await this.client.get(key);
         return data ? JSON.parse(data) : null;
     }
 
-    async invalidateSlots(doctorId: string, date: string): Promise<void> {
+    async invalidateSlots(userId: string, date: string): Promise<void> {
         if (!this.isConnected) return;
-        await this.client.del(`slot:doctor:${doctorId}:${date}`);
+        await this.client.del(`slot:user:${userId}:${date}`);
     }
 }

@@ -13,9 +13,9 @@ export class AppointmentsService {
     ) { }
 
     async create(dto: CreateAppointmentDto) {
-        // Verify doctor exists
-        const doctor = await this.prisma.doctor.findUnique({ where: { id: dto.doctorId } });
-        if (!doctor) throw new NotFoundException('Doctor not found');
+        // Verify user exists
+        const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
+        if (!user) throw new NotFoundException('User not found');
 
         // Verify patient exists
         const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId } });
@@ -26,7 +26,7 @@ export class AppointmentsService {
         // Check for slot conflicts
         const conflicting = await this.prisma.appointment.findFirst({
             where: {
-                doctorId: dto.doctorId,
+                userId: dto.userId,
                 date: dateObj,
                 status: 'BOOKED',
                 OR: [
@@ -51,14 +51,14 @@ export class AppointmentsService {
 
         if (conflicting) {
             throw new ConflictException(
-                `Slot conflict: Doctor already has an appointment from ${conflicting.startTime} to ${conflicting.endTime}`,
+                `Slot conflict: User already has an appointment from ${conflicting.startTime} to ${conflicting.endTime}`,
             );
         }
 
         const appointment = await this.prisma.appointment.create({
             data: {
                 patientId: dto.patientId,
-                doctorId: dto.doctorId,
+                userId: dto.userId,
                 date: dateObj,
                 startTime: dto.startTime,
                 endTime: dto.endTime,
@@ -66,18 +66,18 @@ export class AppointmentsService {
             },
             include: {
                 patient: { select: { name: true, phone: true } },
-                doctor: { select: { name: true, specialization: true } },
+                user: { select: { name: true, specialization: true } },
             },
         });
 
         // Invalidate slot cache
-        await this.redis.invalidateSlots(dto.doctorId, dto.date);
+        await this.redis.invalidateSlots(dto.userId, dto.date);
 
         // Emit Kafka event
         await this.kafka.emit('appointment.booked', {
             id: appointment.id,
             patientName: appointment.patient.name,
-            doctorName: appointment.doctor.name,
+            userName: appointment.user.name,
             date: dto.date,
             startTime: dto.startTime,
             endTime: dto.endTime,
@@ -87,16 +87,16 @@ export class AppointmentsService {
         return appointment;
     }
 
-    async findAll(doctorId?: string, date?: string, status?: string) {
+    async findAll(userId?: string, date?: string, status?: string) {
         return this.prisma.appointment.findMany({
             where: {
-                ...(doctorId ? { doctorId } : {}),
+                ...(userId ? { userId } : {}),
                 ...(date ? { date: new Date(date) } : {}),
                 ...(status ? { status: status as any } : {}),
             },
             include: {
                 patient: { select: { name: true, phone: true } },
-                doctor: { select: { name: true, specialization: true } },
+                user: { select: { name: true, specialization: true } },
             },
             orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
         });
@@ -107,7 +107,7 @@ export class AppointmentsService {
             where: { id },
             include: {
                 patient: true,
-                doctor: { select: { id: true, name: true, specialization: true, roomNumber: true } },
+                user: { select: { id: true, name: true, specialization: true, roomNumber: true } },
             },
         });
         if (!appointment) throw new NotFoundException('Appointment not found');
@@ -126,17 +126,17 @@ export class AppointmentsService {
             data: { status: 'CANCELLED' },
             include: {
                 patient: { select: { name: true } },
-                doctor: { select: { name: true } },
+                user: { select: { name: true } },
             },
         });
 
         // Invalidate slot cache so the slot becomes available again
-        await this.redis.invalidateSlots(appointment.doctorId, appointment.date.toISOString().split('T')[0]);
+        await this.redis.invalidateSlots(appointment.userId, appointment.date.toISOString().split('T')[0]);
 
         await this.kafka.emit('appointment.cancelled', {
             id: updated.id,
             patientName: updated.patient.name,
-            doctorName: updated.doctor.name,
+            userName: updated.user.name,
             timestamp: new Date().toISOString(),
         });
 

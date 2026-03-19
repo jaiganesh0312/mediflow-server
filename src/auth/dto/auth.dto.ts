@@ -2,7 +2,7 @@ import { IsEmail, IsNotEmpty, IsString, IsOptional, IsUUID, MaxLength, IsEnum } 
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsStrongPassword, IsValidName } from '../../common/validators/custom-validators';
-import { UserRole } from 'generated/prisma';
+import { UserRole } from '@prisma/client';
 
 export class RegisterDto {
     @ApiProperty({ example: 'Dr. Smith', description: '2-100 chars, letters/spaces/dots/hyphens' })

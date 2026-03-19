@@ -2,6 +2,7 @@ import { IsEmail, IsNotEmpty, IsString, IsOptional, IsUUID, MaxLength, IsEnum } 
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsStrongPassword, IsValidName } from '../../common/validators/custom-validators';
+import { UserRole } from 'generated/prisma';
 
 export class RegisterDto {
     @ApiProperty({ example: 'Dr. Smith', description: '2-100 chars, letters/spaces/dots/hyphens' })
@@ -39,7 +40,7 @@ export class RegisterDto {
     @ApiProperty({ example: 'DOCTOR', enum: ['DOCTOR', 'RECEPTIONIST'], required: false })
     @IsEnum(['DOCTOR', 'RECEPTIONIST'], { message: 'Role must be DOCTOR, RECEPTIONIST' })
     @IsOptional()
-    role?: string;
+    role: UserRole;
 }
 
 export class LoginDto {

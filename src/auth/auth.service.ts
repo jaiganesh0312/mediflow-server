@@ -28,6 +28,7 @@ export class AuthService {
                 password: hashedPassword,
                 departmentId: dto.departmentId,
                 specialization: dto.specialization,
+                role: dto.role,
             },
             select: {
                 id: true,

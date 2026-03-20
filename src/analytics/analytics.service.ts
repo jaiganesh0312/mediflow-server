@@ -58,7 +58,7 @@ export class AnalyticsService {
         dateObj.setHours(0, 0, 0, 0);
 
         const users = await this.prisma.user.findMany({
-            where: { isActive: true, isDeleted: false },
+            where: { role: 'DOCTOR', isActive: true, isDeleted: false },
             select: {
                 id: true,
                 name: true,

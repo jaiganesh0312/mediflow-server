@@ -10,9 +10,13 @@ export class UsersService {
         private redis: RedisService,
     ) { }
 
-    async findAll(departmentId?: string) {
+    async findAll(departmentId?: string, role?: string) {
+        // Default to DOCTOR role - doctors are the primary user type exposed via this endpoint
+        const roleFilter = role && role !== 'ALL' ? role : 'DOCTOR';
         return this.prisma.user.findMany({
             where: {
+                role: roleFilter as any,
+                isDeleted: false,
                 ...(departmentId ? { departmentId } : {}),
                 isActive: true,
             },
@@ -20,9 +24,14 @@ export class UsersService {
                 id: true,
                 name: true,
                 email: true,
+                role: true,
                 specialization: true,
+                qualification: true,
+                experience: true,
                 roomNumber: true,
+                phone: true,
                 isActive: true,
+                departmentId: true,
                 department: { select: { id: true, name: true } },
             },
         });
@@ -43,7 +52,7 @@ export class UsersService {
             },
         });
         if (!user) {
-            throw new NotFoundException('User not found');
+            throw new NotFoundException('Doctor not found');
         }
         return user;
     }
@@ -51,7 +60,7 @@ export class UsersService {
     async update(id: string, data: { roomNumber?: string; specialization?: string; isActive?: boolean }) {
         const user = await this.prisma.user.findUnique({ where: { id } });
         if (!user) {
-            throw new NotFoundException('User not found');
+            throw new NotFoundException('Doctor not found');
         }
         return this.prisma.user.update({
             where: { id },
@@ -72,7 +81,7 @@ export class UsersService {
     async setAvailability(userId: string, dto: CreateUserAvailabilityDto) {
         const user = await this.prisma.user.findUnique({ where: { id: userId } });
         if (!user) {
-            throw new NotFoundException('User not found');
+            throw new NotFoundException('Doctor not found');
         }
 
         return this.prisma.userAvailability.upsert({
@@ -125,7 +134,7 @@ export class UsersService {
         });
 
         if (!availability) {
-            return { date, dayOfWeek, slots: [], message: 'User not available on this day' };
+            return { date, dayOfWeek, slots: [], message: 'Doctor not available on this day' };
         }
 
         // Generate all possible slots

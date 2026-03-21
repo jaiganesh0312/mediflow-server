@@ -1,15 +1,21 @@
-import { Controller, Get, Post, Body, Param, Query } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { PatientsService } from './patients.service';
 import { CreatePatientDto } from './dto/create-patient.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
 
 @ApiTags('Patients')
 @Controller('patients')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@ApiBearerAuth()
 export class PatientsController {
     constructor(private patientsService: PatientsService) { }
 
     @Post()
-    @ApiOperation({ summary: 'Register a new patient' })
+    @Roles('RECEPTIONIST', 'ADMIN')
+    @ApiOperation({ summary: 'Register a new patient (Receptionist/Admin)' })
     create(@Body() dto: CreatePatientDto) {
         return this.patientsService.create(dto);
     }

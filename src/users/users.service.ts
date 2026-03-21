@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { CreateUserAvailabilityDto } from './dto/create-availability.dto';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UsersService {
@@ -111,6 +112,59 @@ export class UsersService {
             where: { userId },
             orderBy: { dayOfWeek: 'asc' },
         });
+    }
+
+    // ─── Admin Methods ──────────────────────────────────────────────
+
+    async findAllAdmin() {
+        return this.prisma.user.findMany({
+            where: { isDeleted: false },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                role: true,
+                specialization: true,
+                phone: true,
+                isActive: true,
+                departmentId: true,
+                department: { select: { id: true, name: true } },
+                createdAt: true,
+            },
+            orderBy: { createdAt: 'desc' },
+        });
+    }
+
+    async adminChangePassword(userId: string, newPassword: string) {
+        const user = await this.prisma.user.findUnique({ where: { id: userId } });
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
+        await this.prisma.user.update({
+            where: { id: userId },
+            data: { password: hashedPassword },
+        });
+        return { message: 'Password updated successfully' };
+    }
+
+    async toggleUserActive(userId: string) {
+        const user = await this.prisma.user.findUnique({ where: { id: userId } });
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+        const updated = await this.prisma.user.update({
+            where: { id: userId },
+            data: { isActive: !user.isActive },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                role: true,
+                isActive: true,
+            },
+        });
+        return updated;
     }
 
     // ─── Slot Generation ───────────────────────────────────────────

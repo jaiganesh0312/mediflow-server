@@ -8,11 +8,14 @@ import { Roles } from '../auth/roles.decorator';
 
 @ApiTags('Appointments')
 @Controller('appointments')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@ApiBearerAuth()
 export class AppointmentsController {
     constructor(private appointmentsService: AppointmentsService) { }
 
     @Post()
-    @ApiOperation({ summary: 'Book a new appointment' })
+    @Roles('RECEPTIONIST', 'ADMIN')
+    @ApiOperation({ summary: 'Book a new appointment (Receptionist/Admin)' })
     create(@Body() dto: CreateAppointmentDto) {
         return this.appointmentsService.create(dto);
     }
@@ -37,19 +40,15 @@ export class AppointmentsController {
     }
 
     @Patch(':id/cancel')
-    @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('ADMIN', 'RECEPTIONIST', 'DOCTOR')
-    @ApiBearerAuth()
     @ApiOperation({ summary: 'Cancel an appointment' })
     cancel(@Param('id') id: string) {
         return this.appointmentsService.cancel(id);
     }
 
     @Patch(':id/complete')
-    @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('ADMIN', 'DOCTOR')
-    @ApiBearerAuth()
-    @ApiOperation({ summary: 'Mark appointment as completed (User/Admin)' })
+    @ApiOperation({ summary: 'Mark appointment as completed (Doctor/Admin)' })
     complete(@Param('id') id: string) {
         return this.appointmentsService.complete(id);
     }

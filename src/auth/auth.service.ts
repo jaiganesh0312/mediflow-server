@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
@@ -57,6 +57,10 @@ export class AuthService {
             throw new UnauthorizedException('Invalid credentials');
         }
 
+        if (!user.isActive || user.isDeleted) {
+            throw new ForbiddenException('Your account has been deactivated. Contact an administrator.');
+        }
+
         const passwordValid = await bcrypt.compare(dto.password, user.password);
         if (!passwordValid) {
             throw new UnauthorizedException('Invalid credentials');
@@ -74,6 +78,7 @@ export class AuthService {
                 name: user.name,
                 email: user.email,
                 role: user.role,
+                isActive: user.isActive,
             },
             accessToken: token,
         };

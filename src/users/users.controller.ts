@@ -9,8 +9,35 @@ import { UserRole } from '@prisma/client';
 
 @ApiTags('Users')
 @Controller('users')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@ApiBearerAuth()
 export class UsersController {
     constructor(private usersService: UsersService) { }
+
+    // ─── Admin-Only Endpoints ───────────────────────────────────────
+
+    @Get('admin/all')
+    @Roles('ADMIN')
+    @ApiOperation({ summary: 'Get all users including inactive (Admin only)' })
+    findAllAdmin() {
+        return this.usersService.findAllAdmin();
+    }
+
+    @Patch(':id/reset-password')
+    @Roles('ADMIN')
+    @ApiOperation({ summary: 'Reset a user\'s password (Admin only)' })
+    resetPassword(@Param('id') id: string, @Body() body: { newPassword: string }) {
+        return this.usersService.adminChangePassword(id, body.newPassword);
+    }
+
+    @Patch(':id/toggle-active')
+    @Roles('ADMIN')
+    @ApiOperation({ summary: 'Block/unblock a user (Admin only)' })
+    toggleActive(@Param('id') id: string) {
+        return this.usersService.toggleUserActive(id);
+    }
+
+    // ─── General Endpoints ──────────────────────────────────────────
 
     @Get()
     @ApiOperation({ summary: 'Get all doctors (users with role=DOCTOR by default, pass role=ALL for all staff)' })
@@ -30,18 +57,14 @@ export class UsersController {
     }
 
     @Patch(':id')
-    @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('ADMIN', 'DOCTOR')
-    @ApiBearerAuth()
     @ApiOperation({ summary: 'Update doctor profile (Admin/Doctor)' })
     update(@Param('id') id: string, @Body() data: { roomNumber?: string; specialization?: string; isActive?: boolean }) {
         return this.usersService.update(id, data);
     }
 
     @Post(':id/availability')
-    @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('ADMIN', 'DOCTOR')
-    @ApiBearerAuth()
     @ApiOperation({ summary: 'Set doctor availability schedule (Admin/Doctor)' })
     setAvailability(@Param('id') id: string, @Body() dto: CreateUserAvailabilityDto) {
         return this.usersService.setAvailability(id, dto);

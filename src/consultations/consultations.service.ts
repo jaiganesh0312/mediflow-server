@@ -12,9 +12,9 @@ export class ConsultationsService {
         const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId } });
         if (!patient) throw new NotFoundException('Patient not found');
 
-        // Verify user exists
-        const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
-        if (!user) throw new NotFoundException('User not found');
+        // Verify doctor exists
+        const user = await this.prisma.user.findUnique({ where: { id: dto.userId, role: 'DOCTOR' } });
+        if (!user) throw new NotFoundException('Doctor not found');
 
         return this.prisma.consultation.create({
             data: {

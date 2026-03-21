@@ -29,6 +29,9 @@ export class PatientsService {
                 email: dto.email,
                 phone: dto.phone,
                 dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined,
+                gender: dto.gender,
+                bloodGroup: dto.bloodGroup,
+                address: dto.address,
             },
         });
     }

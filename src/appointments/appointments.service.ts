@@ -14,8 +14,8 @@ export class AppointmentsService {
 
     async create(dto: CreateAppointmentDto) {
         // Verify user exists
-        const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
-        if (!user) throw new NotFoundException('User not found');
+        const user = await this.prisma.user.findUnique({ where: { id: dto.userId, role: 'DOCTOR' } });
+        if (!user) throw new NotFoundException('Doctor not found');
 
         // Verify patient exists
         const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId } });
@@ -51,7 +51,7 @@ export class AppointmentsService {
 
         if (conflicting) {
             throw new ConflictException(
-                `Slot conflict: User already has an appointment from ${conflicting.startTime} to ${conflicting.endTime}`,
+                `Slot conflict: Doctor already has an appointment from ${conflicting.startTime} to ${conflicting.endTime}`,
             );
         }
 

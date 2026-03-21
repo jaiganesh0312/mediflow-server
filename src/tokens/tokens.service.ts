@@ -13,12 +13,12 @@ export class TokensService {
     ) { }
 
     async issueToken(dto: CreateTokenDto) {
-        // Verify patient and user
+        // Verify patient and doctor
         const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId } });
         if (!patient) throw new NotFoundException('Patient not found');
 
-        const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
-        if (!user) throw new NotFoundException('User not found');
+        const user = await this.prisma.user.findUnique({ where: { id: dto.userId, role: 'DOCTOR' } });
+        if (!user) throw new NotFoundException('Doctor not found');
 
         const today = new Date();
         today.setHours(0, 0, 0, 0);

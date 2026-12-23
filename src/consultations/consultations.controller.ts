@@ -1,5 +1,6 @@
+import { assertOwn, AuthUser } from '../auth/ownership';
 import { ConsultationQueryDto } from '../common/dto/list-queries.dto';
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { ConsultationsService } from './consultations.service';
 import { CreateConsultationDto } from './dto/create-consultation.dto';
@@ -11,6 +12,7 @@ import { Roles } from '../auth/roles.decorator';
 @ApiTags('Consultations')
 @Controller('consultations')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('DOCTOR', 'ADMIN')
 @ApiBearerAuth()
 export class ConsultationsController {
     constructor(private consultationsService: ConsultationsService) { }
@@ -18,8 +20,8 @@ export class ConsultationsController {
     @Post()
     @Roles('DOCTOR', 'ADMIN')
     @ApiOperation({ summary: 'Create consultation (User/Admin only)' })
-    create(@Body() dto: CreateConsultationDto) {
-        return this.consultationsService.create(dto);
+    create(@Body() dto: CreateConsultationDto, @Req() req: { user: AuthUser }) {
+        return this.consultationsService.create(dto, req.user);
     }
 
     @Get()

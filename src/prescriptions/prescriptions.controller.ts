@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { assertOwn, AuthUser } from '../auth/ownership';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { PrescriptionsService } from './prescriptions.service';
 import { CreatePrescriptionDto } from './dto/create-prescription.dto';
@@ -10,6 +11,7 @@ import { Roles } from '../auth/roles.decorator';
 @ApiTags('Prescriptions')
 @Controller('prescriptions')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('DOCTOR', 'ADMIN')
 @ApiBearerAuth()
 export class PrescriptionsController {
     constructor(private prescriptionsService: PrescriptionsService) { }
@@ -17,8 +19,8 @@ export class PrescriptionsController {
     @Post()
     @Roles('DOCTOR', 'ADMIN')
     @ApiOperation({ summary: 'Create prescription (User/Admin only)' })
-    create(@Body() dto: CreatePrescriptionDto) {
-        return this.prescriptionsService.create(dto);
+    create(@Body() dto: CreatePrescriptionDto, @Req() req: { user: AuthUser }) {
+        return this.prescriptionsService.create(dto, req.user);
     }
 
     @Get(':id')

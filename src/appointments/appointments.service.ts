@@ -1,3 +1,4 @@
+import { assertOwn, AuthUser } from '../auth/ownership';
 import { PaginationDto, createPaginatedResponse, pageArgs } from '../common/dto/pagination.dto';
 import { Injectable, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -78,7 +79,8 @@ export class AppointmentsService {
                 },
             });
         }, { isolationLevel: 'Serializable' }).catch((error) => {
-            if (error.code === 'P2034') throw new ConflictException('Slot was just taken, please retry');
+            // Conflicts found at commit arrive as a raw adapter error, without P2034
+            if (error.code === 'P2034' || error.cause?.kind === 'TransactionWriteConflict') throw new ConflictException('Slot was just taken, please retry');
             throw error;
         });
 
@@ -144,9 +146,10 @@ export class AppointmentsService {
         return appointment;
     }
 
-    async cancel(id: string) {
+    async cancel(id: string, actor: AuthUser) {
         const appointment = await this.prisma.appointment.findUnique({ where: { id } });
         if (!appointment) throw new NotFoundException('Appointment not found');
+        assertOwn(actor, appointment.userId);
         if (appointment.status !== 'BOOKED') {
             throw new BadRequestException('Only booked appointments can be cancelled');
         }
@@ -185,9 +188,10 @@ export class AppointmentsService {
         return updated;
     }
 
-    async complete(id: string) {
+    async complete(id: string, actor: AuthUser) {
         const appointment = await this.prisma.appointment.findUnique({ where: { id } });
         if (!appointment) throw new NotFoundException('Appointment not found');
+        assertOwn(actor, appointment.userId);
         if (appointment.status !== 'BOOKED') {
             throw new BadRequestException('Only booked appointments can be completed');
         }

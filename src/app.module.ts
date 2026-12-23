@@ -27,6 +27,8 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AuditModule } from './audit/audit.module';
 import { HealthModule } from './health/health.module';
+import { SmsModule } from './sms/sms.module';
+import { RemindersModule } from './reminders/reminders.module';
 import { PublicModule } from './public/public.module';
 import { SeederModule } from './seeder/seeder.module';
 
@@ -67,6 +69,8 @@ import { SeederModule } from './seeder/seeder.module';
     HealthModule,
     SeederModule,
     PublicModule,
+    SmsModule,
+    RemindersModule,
   ],
   providers: [
     // Global rate limiting guard

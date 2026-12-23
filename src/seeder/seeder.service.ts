@@ -16,6 +16,7 @@ export class SeederService implements OnModuleInit {
   async onModuleInit() {
     this.logger.log('运行应用种子数据加载 (Running application seeders)...');
     await this.seedAdminUser();
+    await this.retireDefaultPassword();
   }
 
   private async seedAdminUser() {
@@ -68,6 +69,24 @@ export class SeederService implements OnModuleInit {
       this.logger.log(`Successfully created admin user: ${admin.email}`);
     } catch (error) {
       this.logger.error('Failed to seed admin user', error);
+    }
+  }
+
+  // Earlier versions created admins with a publicly known password
+  private async retireDefaultPassword() {
+    const replacement = this.configService.get<string>('ADMIN_PASSWORD');
+    const admins = await this.prisma.user.findMany({ where: { role: UserRole.ADMIN } });
+    for (const admin of admins) {
+      if (!(await bcrypt.compare('admin123', admin.password))) continue;
+      if (!replacement || replacement === 'admin123') {
+        this.logger.error(`${admin.email} still uses the default password. Set ADMIN_PASSWORD and restart.`);
+        continue;
+      }
+      await this.prisma.user.update({
+        where: { id: admin.id },
+        data: { password: await bcrypt.hash(replacement, 10) },
+      });
+      this.logger.warn(`Replaced the default password of ${admin.email} with ADMIN_PASSWORD`);
     }
   }
 }

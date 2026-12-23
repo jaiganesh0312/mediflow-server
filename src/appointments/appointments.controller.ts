@@ -1,5 +1,6 @@
+import { assertOwn, AuthUser } from '../auth/ownership';
 import { AppointmentQueryDto } from '../common/dto/list-queries.dto';
-import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { AppointmentsService } from './appointments.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
@@ -36,14 +37,14 @@ export class AppointmentsController {
     @Patch(':id/cancel')
     @Roles('ADMIN', 'RECEPTIONIST', 'DOCTOR')
     @ApiOperation({ summary: 'Cancel an appointment' })
-    cancel(@Param('id') id: string) {
-        return this.appointmentsService.cancel(id);
+    cancel(@Param('id') id: string, @Req() req: { user: AuthUser }) {
+        return this.appointmentsService.cancel(id, req.user);
     }
 
     @Patch(':id/complete')
     @Roles('ADMIN', 'DOCTOR')
     @ApiOperation({ summary: 'Mark appointment as completed (Doctor/Admin)' })
-    complete(@Param('id') id: string) {
-        return this.appointmentsService.complete(id);
+    complete(@Param('id') id: string, @Req() req: { user: AuthUser }) {
+        return this.appointmentsService.complete(id, req.user);
     }
 }

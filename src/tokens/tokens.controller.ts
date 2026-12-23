@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { assertOwn, AuthUser } from '../auth/ownership';
+import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { TokensService } from './tokens.service';
 import { CreateTokenDto } from './dto/create-token.dto';
@@ -48,8 +49,8 @@ export class TokensController {
     @Roles('ADMIN', 'DOCTOR')
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Call next token (User/Admin)' })
-    call(@Param('id') id: string) {
-        return this.tokensService.callNext(id);
+    call(@Param('id') id: string, @Req() req: { user: AuthUser }) {
+        return this.tokensService.callNext(id, req.user);
     }
 
     @Patch(':id/complete')
@@ -57,8 +58,8 @@ export class TokensController {
     @Roles('ADMIN', 'DOCTOR')
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Complete consultation (User/Admin)' })
-    complete(@Param('id') id: string) {
-        return this.tokensService.completeToken(id);
+    complete(@Param('id') id: string, @Req() req: { user: AuthUser }) {
+        return this.tokensService.completeToken(id, req.user);
     }
 
     @Patch(':id/skip')
@@ -66,8 +67,8 @@ export class TokensController {
     @Roles('ADMIN', 'DOCTOR', 'RECEPTIONIST')
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Skip a token' })
-    skip(@Param('id') id: string) {
-        return this.tokensService.skipToken(id);
+    skip(@Param('id') id: string, @Req() req: { user: AuthUser }) {
+        return this.tokensService.skipToken(id, req.user);
     }
 
     @Post('next/:userId')
@@ -75,7 +76,8 @@ export class TokensController {
     @Roles('ADMIN', 'DOCTOR')
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Call the next waiting patient' })
-    next(@Param('userId') userId: string) {
-        return this.tokensService.callNextInQueue(userId);
+    next(@Param('userId') userId: string, @Req() req: { user: AuthUser }) {
+        assertOwn(req.user, userId);
+        return this.tokensService.callNextInQueue(userId, req.user);
     }
 }

@@ -53,6 +53,8 @@ export class UsersService {
                 id: true,
                 name: true,
                 email: true,
+                role: true,
+                phone: true,
                 specialization: true,
                 roomNumber: true,
                 isActive: true,

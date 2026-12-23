@@ -162,6 +162,7 @@ model Appointment {
   endTime   String // HH:mm format
   status    AppointmentStatus @default(BOOKED)
   notes     String?
+  reminderSentAt DateTime?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
@@ -192,6 +193,7 @@ model Token {
   user         User          @relation(fields: [userId], references: [id])
   consultation Consultation?
 
+  @@unique([userId, date, tokenNumber])
   @@index([userId, date])
   @@index([status])
   @@map("tokens")
@@ -268,4 +270,14 @@ model Notification {
   @@index([userId, isRead])
   @@index([createdAt])
   @@map("notifications")
+}
+
+model PhoneOtp {
+  phone     String   @id
+  codeHash  String
+  attempts  Int      @default(0)
+  sentAt    DateTime
+  expiresAt DateTime
+
+  @@map("phone_otps")
 }

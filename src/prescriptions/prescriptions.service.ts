@@ -1,3 +1,4 @@
+import { assertOwn, AuthUser } from '../auth/ownership';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePrescriptionDto } from './dto/create-prescription.dto';
@@ -7,11 +8,12 @@ import { PaginationDto, createPaginatedResponse } from '../common/dto/pagination
 export class PrescriptionsService {
     constructor(private prisma: PrismaService) { }
 
-    async create(dto: CreatePrescriptionDto) {
+    async create(dto: CreatePrescriptionDto, actor: AuthUser) {
         const consultation = await this.prisma.consultation.findUnique({
             where: { id: dto.consultationId },
         });
         if (!consultation) throw new NotFoundException('Consultation not found');
+        assertOwn(actor, consultation.userId);
 
         return this.prisma.prescription.create({
             data: dto,

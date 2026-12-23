@@ -92,7 +92,7 @@ server/src/
 ## 🧩 Core Features
 
 ### Appointment Booking
-- Patients book appointments online (`POST /api/public/appointments`)
+- Patients book appointments online (`POST /api/public/otp`, then `POST /api/public/appointments` with the code)
 - Slot generation using doctor availability schedules
 - Automatic conflict detection (3 overlap scenarios)
 - Kafka event: `appointment.booked`, `appointment.cancelled`
@@ -143,7 +143,8 @@ server/src/
 | Register patient | ❌ | ✅ | ❌ | ✅ |
 | Issue token | ❌ | ✅ | ❌ | ✅ |
 | Call/Complete token | ❌ | ❌ | ✅ | ✅ |
-| Create consultation | ❌ | ❌ | ✅ | ✅ |
+| Create consultation | ❌ | ❌ | ✅ (own) | ✅ |
+| View consultations/prescriptions | ❌ | ❌ | ✅ | ✅ |
 | Create department/room | ❌ | ❌ | ❌ | ✅ |
 | View audit logs | ❌ | ❌ | ❌ | ✅ |
 | View analytics | ❌ | ❌ | ✅ | ✅ |
@@ -246,10 +247,12 @@ Demonstrates:
 
 ```bash
 # Set DATABASE_URL, JWT_SECRET, ADMIN_PASSWORD, REDIS_HOST, REDIS_PORT, KAFKA_BROKER in .env
+# Optional: CLINIC_TIMEZONE (default Asia/Kolkata), SMS_WEBHOOK_URL (receives {phone, message}; required in production)
 npm install
 npx prisma generate
 npx prisma migrate dev
 npm run start:dev
+# Tests (needs an empty PostgreSQL database and Redis): TEST_DATABASE_URL=... npm run test:flows
 # API docs: http://localhost:3001/api/docs
 ```
 

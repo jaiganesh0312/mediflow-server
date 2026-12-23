@@ -5,7 +5,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { startOfClinicDay } from '../common/clinic-time';
-import { PublicBookingDto } from './public-booking.dto';
+import { OtpService } from './otp.service';
+import { PublicBookingDto, SendOtpDto } from './public-booking.dto';
 
 const DOCTOR = { role: 'DOCTOR', isActive: true, isDeleted: false } as const;
 
@@ -17,6 +18,7 @@ export class PublicController {
         private prisma: PrismaService,
         private users: UsersService,
         private appointments: AppointmentsService,
+        private otp: OtpService,
     ) { }
 
     @Get('doctors')
@@ -36,11 +38,19 @@ export class PublicController {
         return this.users.getAvailableSlots(id, date);
     }
 
+    @Post('otp')
+    @Throttle({ default: { limit: 3, ttl: 60000 } })
+    @ApiOperation({ summary: 'Text a booking code to a phone' })
+    sendOtp(@Body() dto: SendOtpDto) {
+        return this.otp.send(dto.phone);
+    }
+
     @Post('appointments')
     @Throttle({ default: { limit: 5, ttl: 60000 } })
     @ApiOperation({ summary: 'Book an appointment as a patient' })
     async book(@Body() dto: PublicBookingDto) {
         await this.requireDoctor(dto.userId);
+        await this.otp.verify(dto.phone, dto.otp);
 
         const { slots } = (await this.users.getAvailableSlots(dto.userId, dto.date)) as any;
         const slot = slots.find((s: any) => s.startTime === dto.startTime && s.available);
@@ -60,6 +70,7 @@ export class PublicController {
             patientId: patient.id, userId: dto.userId, date: dto.date,
             startTime: slot.startTime, endTime: slot.endTime,
         });
+        await this.otp.consume(dto.phone);
         return { id, date: dto.date, startTime: slot.startTime, endTime: slot.endTime };
     }
 

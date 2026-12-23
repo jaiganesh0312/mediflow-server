@@ -23,13 +23,12 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
         this.consumer = this.kafka.consumer({ groupId: 'mediflow-group' });
     }
 
-    async onModuleInit() {
-        try {
-            await this.producer.connect();
-            this.logger.log('Kafka producer connected');
-        } catch (error) {
-            this.logger.warn('Kafka producer connection failed — running without Kafka');
-        }
+    onModuleInit() {
+        // Don't hold up startup while the broker is unreachable
+        void this.producer
+            .connect()
+            .then(() => this.logger.log('Kafka producer connected'))
+            .catch(() => this.logger.warn('Kafka producer connection failed — running without Kafka'));
     }
 
     async onModuleDestroy() {
@@ -42,20 +41,15 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     }
 
     async emit(topic: string, message: any): Promise<void> {
-        try {
-            await this.producer.send({
+        // Not awaited, so requests never wait on the broker
+        void this.producer
+            .connect() // no-op when connected; recovers if the broker was down at startup
+            .then(() => this.producer.send({
                 topic,
-                messages: [
-                    {
-                        key: message.id || String(Date.now()),
-                        value: JSON.stringify(message),
-                    },
-                ],
-            });
-            this.logger.log(`Event emitted to topic: ${topic}`);
-        } catch (error) {
-            this.logger.warn(`Failed to emit to ${topic}: ${error.message}`);
-        }
+                messages: [{ key: message.id || String(Date.now()), value: JSON.stringify(message) }],
+            }))
+            .then(() => this.logger.log(`Event emitted to topic: ${topic}`))
+            .catch((error) => this.logger.warn(`Failed to emit to ${topic}: ${error.message}`));
     }
 
     async subscribe(topic: string, handler: (message: any) => void): Promise<void> {

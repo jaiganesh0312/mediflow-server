@@ -1,7 +1,9 @@
+import { assertOwn, AuthUser } from '../auth/ownership';
+import { UpdateUserDto } from './dto/update-user.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { UserQueryDto } from '../common/dto/list-queries.dto';
-import { Controller, Get, Patch, Post, Body, Param, Query, UseGuards, Delete, Req } from '@nestjs/common';
+import { Controller, Get, Patch, Post, Body, Param, Query, UseGuards, Delete, Req, ForbiddenException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { CreateUserAvailabilityDto } from './dto/create-availability.dto';
@@ -57,14 +59,19 @@ export class UsersController {
     @Patch(':id')
     @Roles('ADMIN', 'DOCTOR')
     @ApiOperation({ summary: 'Update doctor profile (Admin/Doctor)' })
-    update(@Param('id') id: string, @Body() data: { roomNumber?: string; specialization?: string; isActive?: boolean }) {
+    update(@Param('id') id: string, @Body() data: UpdateUserDto, @Req() req: { user: AuthUser }) {
+        assertOwn(req.user, id);
+        if (data.isActive !== undefined && req.user.role !== 'ADMIN') {
+            throw new ForbiddenException('Only an admin can activate or deactivate accounts');
+        }
         return this.usersService.update(id, data);
     }
 
     @Post(':id/availability')
     @Roles('ADMIN', 'DOCTOR')
     @ApiOperation({ summary: 'Set doctor availability schedule (Admin/Doctor)' })
-    setAvailability(@Param('id') id: string, @Body() dto: CreateUserAvailabilityDto) {
+    setAvailability(@Param('id') id: string, @Body() dto: CreateUserAvailabilityDto, @Req() req: { user: AuthUser }) {
+        assertOwn(req.user, id);
         return this.usersService.setAvailability(id, dto);
     }
 

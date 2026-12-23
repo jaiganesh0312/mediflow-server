@@ -1,3 +1,4 @@
+import { assertOwn, AuthUser } from '../auth/ownership';
 import { clinicDate } from '../common/clinic-time';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -27,30 +28,7 @@ export class TokensService {
 
         const today = new Date(clinicDate());
 
-        // Get the last token number for this user today
-        const lastToken = await this.prisma.token.findFirst({
-            where: { userId: dto.userId, date: today },
-            orderBy: { createdAt: 'desc' },
-        });
-
-        const tokenCount = lastToken
-            ? parseInt(lastToken.tokenNumber.replace('T-', ''), 10) + 1
-            : 1;
-        const tokenNumber = `T-${String(tokenCount).padStart(3, '0')}`;
-
-        const token = await this.prisma.token.create({
-            data: {
-                tokenNumber,
-                patientId: dto.patientId,
-                userId: dto.userId,
-                date: today,
-                isEmergency: dto.isEmergency || false,
-            },
-            include: {
-                patient: { select: { name: true, phone: true } },
-                user: { select: { name: true, roomNumber: true } },
-            },
-        });
+        const token = await this.createNumberedToken(dto, today);
 
         // Update Redis queue
         await this.updateRedisQueue(dto.userId, today.toISOString().split('T')[0]);
@@ -115,12 +93,13 @@ export class TokensService {
         return tokens;
     }
 
-    async callNext(tokenId: string) {
+    async callNext(tokenId: string, actor: AuthUser) {
         const token = await this.prisma.token.findUnique({
             where: { id: tokenId },
             include: { patient: { select: { name: true } }, user: { select: { name: true } } },
         });
         if (!token) throw new NotFoundException('Token not found');
+        assertOwn(actor, token.userId);
         if (token.status !== 'WAITING') {
             throw new BadRequestException('Token is not in WAITING status');
         }
@@ -167,9 +146,10 @@ export class TokensService {
         return updated;
     }
 
-    async completeToken(tokenId: string) {
+    async completeToken(tokenId: string, actor: AuthUser) {
         const token = await this.prisma.token.findUnique({ where: { id: tokenId } });
         if (!token) throw new NotFoundException('Token not found');
+        assertOwn(actor, token.userId);
         if (token.status !== 'IN_PROGRESS') {
             throw new BadRequestException('Token is not IN_PROGRESS');
         }
@@ -210,9 +190,10 @@ export class TokensService {
         return updated;
     }
 
-    async skipToken(tokenId: string) {
+    async skipToken(tokenId: string, actor: AuthUser) {
         const token = await this.prisma.token.findUnique({ where: { id: tokenId } });
         if (!token) throw new NotFoundException('Token not found');
+        assertOwn(actor, token.userId);
         if (token.status !== 'WAITING' && token.status !== 'IN_PROGRESS') {
             throw new BadRequestException('Token cannot be skipped');
         }
@@ -247,20 +228,10 @@ export class TokensService {
     }
 
     async getServing(userId: string) {
-        const cached = await this.redis.getServing(userId);
-        if (cached) return cached;
-
-        // Fallback to DB
-        const serving = await this.prisma.token.findFirst({
-            where: {
-                userId,
-                status: 'IN_PROGRESS',
-                date: new Date(clinicDate()),
-            },
+        return this.prisma.token.findFirst({
+            where: { userId, status: 'IN_PROGRESS', date: new Date(clinicDate()) },
             include: { patient: { select: { name: true } } },
         });
-
-        return serving;
     }
 
     async getStats(userId: string) {
@@ -300,7 +271,7 @@ export class TokensService {
         return { id, tokenNumber, userId, status, isEmergency, roomNumber: token.user?.roomNumber };
     }
 
-    async callNextInQueue(userId: string) {
+    async callNextInQueue(userId: string, actor: AuthUser) {
         const today = new Date(clinicDate());
         const current = await this.prisma.token.findFirst({
             where: { userId, date: today, status: 'IN_PROGRESS' },
@@ -313,6 +284,34 @@ export class TokensService {
             orderBy: [{ isEmergency: 'desc' }, { createdAt: 'asc' }],
         });
         if (!next) throw new NotFoundException('No patients waiting');
-        return this.callNext(next.id);
+        return this.callNext(next.id, actor);
+    }
+
+    // The unique index rejects a number another request took first, so retry
+    private async createNumberedToken(dto: CreateTokenDto, date: Date) {
+        for (let attempt = 0; ; attempt++) {
+            const numbers = await this.prisma.token.findMany({
+                where: { userId: dto.userId, date },
+                select: { tokenNumber: true },
+            });
+            const last = Math.max(0, ...numbers.map((t) => parseInt(t.tokenNumber.replace('T-', ''), 10)));
+            try {
+                return await this.prisma.token.create({
+                    data: {
+                        tokenNumber: `T-${String(last + 1).padStart(3, '0')}`,
+                        patientId: dto.patientId,
+                        userId: dto.userId,
+                        date,
+                        isEmergency: dto.isEmergency || false,
+                    },
+                    include: {
+                        patient: { select: { name: true, phone: true } },
+                        user: { select: { name: true, roomNumber: true } },
+                    },
+                });
+            } catch (error) {
+                if (error.code !== 'P2002' || attempt >= 20) throw error;
+            }
+        }
     }
 }

@@ -28,7 +28,7 @@ export class HealthController {
         // Redis check
         const redisStart = Date.now();
         try {
-            const serving = await this.redis.getServing('health-check');
+            await this.redis.ping();
             checks.redis = { status: 'healthy', latencyMs: Date.now() - redisStart };
         } catch (error) {
             checks.redis = { status: 'unhealthy', message: error.message };

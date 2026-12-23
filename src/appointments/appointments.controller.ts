@@ -1,3 +1,4 @@
+import { AppointmentQueryDto } from '../common/dto/list-queries.dto';
 import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { AppointmentsService } from './appointments.service';
@@ -22,15 +23,8 @@ export class AppointmentsController {
 
     @Get()
     @ApiOperation({ summary: 'List appointments' })
-    @ApiQuery({ name: 'userId', required: false })
-    @ApiQuery({ name: 'date', required: false, example: '2026-03-10' })
-    @ApiQuery({ name: 'status', required: false, enum: ['BOOKED', 'CANCELLED', 'COMPLETED', 'NO_SHOW'] })
-    findAll(
-        @Query('userId') userId?: string,
-        @Query('date') date?: string,
-        @Query('status') status?: string,
-    ) {
-        return this.appointmentsService.findAll(userId, date, status);
+    findAll(@Query() query: AppointmentQueryDto) {
+        return this.appointmentsService.findAll(query);
     }
 
     @Get(':id')

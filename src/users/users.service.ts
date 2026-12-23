@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { PaginationDto, createPaginatedResponse, pageArgs } from '../common/dto/pagination.dto';
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { CreateUserAvailabilityDto } from './dto/create-availability.dto';
@@ -11,12 +12,14 @@ export class UsersService {
         private redis: RedisService,
     ) { }
 
-    async findAll(departmentId?: string, role?: string) {
+    async findAll(query: PaginationDto & { departmentId?: string; role?: string }) {
+        const { departmentId, role } = query;
         // Default to DOCTOR role - doctors are the primary user type exposed via this endpoint
-        const roleFilter = role && role !== 'ALL' ? role : 'DOCTOR';
-        return this.prisma.user.findMany({
+        const roleFilter = role || 'DOCTOR';
+        const { page, limit, args } = pageArgs(query, ['name']);
+        const options = {
             where: {
-                role: roleFilter as any,
+                ...(role === 'ALL' ? {} : { role: roleFilter as any }),
                 isDeleted: false,
                 ...(departmentId ? { departmentId } : {}),
                 isActive: true,
@@ -35,7 +38,12 @@ export class UsersService {
                 departmentId: true,
                 department: { select: { id: true, name: true } },
             },
-        });
+        };
+        const [data, total] = await Promise.all([
+            this.prisma.user.findMany({ ...options, ...args }),
+            this.prisma.user.count({ where: options.where }),
+        ]);
+        return createPaginatedResponse(data, total, page, limit);
     }
 
     async findOne(id: string) {
@@ -80,12 +88,14 @@ export class UsersService {
     // ─── Availability ───────────────────────────────────────────────
 
     async setAvailability(userId: string, dto: CreateUserAvailabilityDto) {
+        if (dto.startTime >= dto.endTime) throw new BadRequestException('startTime must be before endTime');
+
         const user = await this.prisma.user.findUnique({ where: { id: userId, isDeleted: false } });
         if (!user) {
             throw new NotFoundException('Doctor not found');
         }
 
-        return this.prisma.userAvailability.upsert({
+        const saved = await this.prisma.userAvailability.upsert({
             where: {
                 userId_dayOfWeek: {
                     userId,
@@ -105,6 +115,8 @@ export class UsersService {
                 slotDurationMin: dto.slotDurationMin,
             },
         });
+        await this.redis.invalidateAllSlots(userId);
+        return saved;
     }
 
     async getAvailability(userId: string) {
@@ -117,8 +129,9 @@ export class UsersService {
 
     // ─── Admin Methods ──────────────────────────────────────────────
 
-    async findAllAdmin() {
-        return this.prisma.user.findMany({
+    async findAllAdmin(query: PaginationDto) {
+        const { page, limit, args } = pageArgs(query, ['name']);
+        const options = {
             where: { isDeleted: false },
             select: {
                 id: true,
@@ -132,8 +145,12 @@ export class UsersService {
                 department: { select: { id: true, name: true } },
                 createdAt: true,
             },
-            orderBy: { createdAt: 'desc' },
-        });
+        };
+        const [data, total] = await Promise.all([
+            this.prisma.user.findMany({ ...options, ...args }),
+            this.prisma.user.count({ where: options.where }),
+        ]);
+        return createPaginatedResponse(data, total, page, limit);
     }
 
     async adminChangePassword(userId: string, newPassword: string) {
@@ -173,13 +190,14 @@ export class UsersService {
     async getAvailableSlots(userId: string, date: string) {
         await this.findOne(userId);
 
-        // Check Redis cache first
-        const cached = await this.redis.getCachedSlots(userId, date);
-        if (cached) return cached;
-
         const dateObj = new Date(date);
+        if (isNaN(dateObj.getTime())) throw new BadRequestException('date must be YYYY-MM-DD');
         const dayNames = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
         const dayOfWeek = dayNames[dateObj.getUTCDay()];
+
+        // Check Redis cache first
+        const cached = await this.redis.getCachedSlots(userId, date);
+        if (cached) return { date, dayOfWeek, slots: cached };
 
         const availability = await this.prisma.userAvailability.findUnique({
             where: {
@@ -211,11 +229,10 @@ export class UsersService {
             select: { startTime: true, endTime: true },
         });
 
-        const bookedTimes = new Set(bookedAppointments.map((a) => a.startTime));
-
+        
         const slots = allSlots.map((slot) => ({
             ...slot,
-            available: !bookedTimes.has(slot.startTime),
+            available: !bookedAppointments.some((a) => a.startTime < slot.endTime && a.endTime > slot.startTime),
         }));
 
         // Cache in Redis

@@ -1,3 +1,4 @@
+import { PatientQueryDto } from '../common/dto/list-queries.dto';
 import { Controller, Patch, Get, Post, Body, Param, Query, UseGuards, Delete } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { PatientsService } from './patients.service';
@@ -22,9 +23,8 @@ export class PatientsController {
 
     @Get()
     @ApiOperation({ summary: 'Get all patients' })
-    @ApiQuery({ name: 'search', required: false })
-    findAll(@Query('search') search?: string) {
-        return this.patientsService.findAll(search);
+    findAll(@Query() query: PatientQueryDto) {
+        return this.patientsService.findAll(query);
     }
 
     @Get(':id')

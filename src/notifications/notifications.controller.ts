@@ -1,3 +1,4 @@
+import { NotificationQueryDto } from '../common/dto/list-queries.dto';
 import { Controller, Get, Patch, Delete, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
@@ -13,9 +14,8 @@ export class NotificationsController {
 
     @Get()
     @ApiOperation({ summary: 'Get my notifications' })
-    @ApiQuery({ name: 'unreadOnly', required: false, type: Boolean })
-    findAll(@Req() req: any, @Query() pagination: PaginationDto, @Query('unreadOnly') unreadOnly?: boolean) {
-        return this.notificationsService.findAll(req.user.id, { ...pagination, unreadOnly });
+    findAll(@Req() req: any, @Query() query: NotificationQueryDto) {
+        return this.notificationsService.findAll(req.user.id, query);
     }
 
     @Get('unread-count')

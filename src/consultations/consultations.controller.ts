@@ -1,3 +1,4 @@
+import { ConsultationQueryDto } from '../common/dto/list-queries.dto';
 import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { ConsultationsService } from './consultations.service';
@@ -23,14 +24,8 @@ export class ConsultationsController {
 
     @Get()
     @ApiOperation({ summary: 'List consultations with pagination' })
-    @ApiQuery({ name: 'patientId', required: false })
-    @ApiQuery({ name: 'userId', required: false })
-    findAll(
-        @Query() pagination: PaginationDto,
-        @Query('patientId') patientId?: string,
-        @Query('userId') userId?: string,
-    ) {
-        return this.consultationsService.findAll({ ...pagination, patientId, userId });
+    findAll(@Query() query: ConsultationQueryDto) {
+        return this.consultationsService.findAll(query);
     }
 
     @Get('patient/:patientId/history')

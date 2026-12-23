@@ -41,7 +41,7 @@ export function IsStrongPassword(validationOptions?: ValidationOptions) {
 export class IsPhoneNumberConstraint implements ValidatorConstraintInterface {
     validate(value: string): boolean {
         if (!value || typeof value !== 'string') return false;
-        const phoneRegex = /^\+?[1-9]\d{1,14}$/; // E.164 format
+        const phoneRegex = /^\+[1-9]\d{1,14}$/; // E.164 format
         const cleaned = value.replace(/[\s\-().]/g, '');
         return phoneRegex.test(cleaned);
     }
@@ -99,8 +99,9 @@ export class IsDateFormatConstraint implements ValidatorConstraintInterface {
         const dateRegex = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
         if (!dateRegex.test(value)) return false;
         // Verify it's a real date
+        // Round-trip so that e.g. 2026-02-31 is rejected rather than rolled over
         const date = new Date(value);
-        return !isNaN(date.getTime());
+        return !isNaN(date.getTime()) && date.toISOString().startsWith(value);
     }
 
     defaultMessage(): string {

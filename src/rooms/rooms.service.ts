@@ -1,3 +1,5 @@
+import { UpdateRoomDto } from './dto/update-room.dto';
+import { PaginationDto, createPaginatedResponse, pageArgs } from '../common/dto/pagination.dto';
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateRoomDto } from './dto/create-room.dto';
@@ -32,11 +34,18 @@ export class RoomsService {
         });
     }
 
-    async findAll(departmentId?: string) {
-        return this.prisma.room.findMany({
+    async findAll(query: PaginationDto & { departmentId?: string }) {
+        const { departmentId } = query;
+        const { page, limit, args } = pageArgs(query);
+        const options = {
             where: { isDeleted: false, ...(departmentId ? { departmentId } : {}) },
             include: { department: true },
-        });
+        };
+        const [data, total] = await Promise.all([
+            this.prisma.room.findMany({ ...options, ...args }),
+            this.prisma.room.count({ where: options.where }),
+        ]);
+        return createPaginatedResponse(data, total, page, limit);
     }
 
     async findOne(id: string) {
@@ -71,5 +80,14 @@ export class RoomsService {
             data: { isDeleted: false, deletedAt: null, isActive: true },
         });
         return { message: 'Room restored' };
+    }
+
+    async update(id: string, dto: UpdateRoomDto) {
+        const room = await this.findOne(id);
+        const existing = dto.number
+            ? await this.prisma.room.findFirst({ where: { number: dto.number, departmentId: room.departmentId, NOT: { id } } })
+            : null;
+        if (existing) throw new ConflictException('Room already exists');
+        return this.prisma.room.update({ where: { id }, data: dto });
     }
 }

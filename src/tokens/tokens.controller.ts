@@ -21,6 +21,8 @@ export class TokensController {
     }
 
     @Get('queue/:userId')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
     @ApiOperation({ summary: 'Get token queue for a user' })
     @ApiQuery({ name: 'date', required: false, example: '2026-03-08' })
     getQueue(@Param('userId') userId: string, @Query('date') date?: string) {
@@ -28,6 +30,8 @@ export class TokensController {
     }
 
     @Get('serving/:userId')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
     @ApiOperation({ summary: 'Get currently serving token' })
     getServing(@Param('userId') userId: string) {
         return this.tokensService.getServing(userId);
@@ -64,5 +68,14 @@ export class TokensController {
     @ApiOperation({ summary: 'Skip a token' })
     skip(@Param('id') id: string) {
         return this.tokensService.skipToken(id);
+    }
+
+    @Post('next/:userId')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN', 'DOCTOR')
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Call the next waiting patient' })
+    next(@Param('userId') userId: string) {
+        return this.tokensService.callNextInQueue(userId);
     }
 }

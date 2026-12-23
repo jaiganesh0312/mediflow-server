@@ -299,4 +299,20 @@ export class TokensService {
         const { id, tokenNumber, userId, status, isEmergency } = token;
         return { id, tokenNumber, userId, status, isEmergency, roomNumber: token.user?.roomNumber };
     }
+
+    async callNextInQueue(userId: string) {
+        const today = new Date(clinicDate());
+        const current = await this.prisma.token.findFirst({
+            where: { userId, date: today, status: 'IN_PROGRESS' },
+        });
+        if (current) {
+            throw new BadRequestException(`Complete or skip ${current.tokenNumber} first`);
+        }
+        const next = await this.prisma.token.findFirst({
+            where: { userId, date: today, status: 'WAITING' },
+            orderBy: [{ isEmergency: 'desc' }, { createdAt: 'asc' }],
+        });
+        if (!next) throw new NotFoundException('No patients waiting');
+        return this.callNext(next.id);
+    }
 }

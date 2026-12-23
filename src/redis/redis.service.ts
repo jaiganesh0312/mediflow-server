@@ -114,4 +114,15 @@ export class RedisService implements OnModuleDestroy {
         if (!this.isConnected) return;
         await this.client.del(`slot:user:${userId}:${date}`);
     }
+
+    async invalidateAllSlots(userId: string): Promise<void> {
+        if (!this.isConnected) return;
+        const keys = await this.client.keys(`slot:user:${userId}:*`);
+        if (keys.length) await this.client.del(...keys);
+    }
+
+    async ping(): Promise<void> {
+        if (!this.isConnected) throw new Error('Redis is not connected');
+        await this.client.ping();
+    }
 }

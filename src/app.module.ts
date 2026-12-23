@@ -27,6 +27,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AuditModule } from './audit/audit.module';
 import { HealthModule } from './health/health.module';
+import { PublicModule } from './public/public.module';
 import { SeederModule } from './seeder/seeder.module';
 
 @Module({
@@ -65,6 +66,7 @@ import { SeederModule } from './seeder/seeder.module';
     AuditModule,
     HealthModule,
     SeederModule,
+    PublicModule,
   ],
   providers: [
     // Global rate limiting guard

@@ -1,3 +1,4 @@
+import { PaginationDto, createPaginatedResponse, pageArgs } from '../common/dto/pagination.dto';
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePatientDto } from './dto/create-patient.dto';
@@ -36,20 +37,26 @@ export class PatientsService {
         });
     }
 
-    async findAll(search?: string) {
-        return this.prisma.patient.findMany({
+    async findAll(query: PaginationDto & { search?: string }) {
+        const { search } = query;
+        const { page, limit, args } = pageArgs(query, ['name']);
+        const options = {
             where: {
                 isDeleted: false,
                 ...(search ? {
                     OR: [
-                        { name: { contains: search, mode: 'insensitive' } },
+                        { name: { contains: search, mode: 'insensitive' as const } },
                         { phone: { contains: search } },
-                        { email: { contains: search, mode: 'insensitive' } },
+                        { email: { contains: search, mode: 'insensitive' as const } },
                     ],
                 } : {}),
             },
-            orderBy: { createdAt: 'desc' },
-        });
+        };
+        const [data, total] = await Promise.all([
+            this.prisma.patient.findMany({ ...options, ...args }),
+            this.prisma.patient.count({ where: options.where }),
+        ]);
+        return createPaginatedResponse(data, total, page, limit);
     }
 
     async findOne(id: string) {

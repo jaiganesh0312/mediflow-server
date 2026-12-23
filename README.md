@@ -28,7 +28,7 @@ MediFlow solves this using:
 
 ## 🧱 Tech Stack
 
-### Frontend
+### Frontend (separate client, not in this repository)
 
 - Next.js 16
 - TypeScript
@@ -58,7 +58,7 @@ MediFlow solves this using:
 ```
 server/src/
 ├── main.ts                    # Bootstrap: CORS, Swagger, Pipes, Filters
-├── app.module.ts              # Wires all 16 modules
+├── app.module.ts              # Wires all feature and infrastructure modules
 │
 ├── common/                    # Enterprise infrastructure
 │   ├── validators/            # 6 custom validators
@@ -74,7 +74,7 @@ server/src/
 ├── auth/                      # JWT + RBAC (roles guard)
 ├── departments/               # Department CRUD
 ├── rooms/                     # Room CRUD
-├── doctors/                   # Profiles, availability, slot generation
+├── users/                     # Staff profiles, availability, slot generation
 ├── patients/                  # Registration, search, history
 ├── appointments/              # Booking with conflict detection
 ├── tokens/                    # Live queue lifecycle
@@ -92,7 +92,7 @@ server/src/
 ## 🧩 Core Features
 
 ### Appointment Booking
-- Patients book appointments online
+- Patients book appointments online (`POST /api/public/appointments`)
 - Slot generation using doctor availability schedules
 - Automatic conflict detection (3 overlap scenarios)
 - Kafka event: `appointment.booked`, `appointment.cancelled`
@@ -138,7 +138,7 @@ server/src/
 
 | Resource | Public | Receptionist | Doctor | Admin |
 |---|---|---|---|---|
-| View departments/doctors | ✅ | ✅ | ✅ | ✅ |
+| View departments, doctors (public list: `/api/public/doctors`) | ✅ | ✅ | ✅ | ✅ |
 | Book appointment | ✅ | ✅ | ✅ | ✅ |
 | Register patient | ❌ | ✅ | ❌ | ✅ |
 | Issue token | ❌ | ✅ | ❌ | ✅ |
@@ -161,7 +161,7 @@ server/src/
 | `IsFutureDate` | Must not be in the past |
 | `IsValidName` | 2-100 chars, letters/spaces/dots/hyphens |
 
-All DTOs include: `@IsUUID`, `@IsEmail`, `@MaxLength`, `@Transform` (trim/lowercase), descriptive error messages.
+DTOs apply UUID, email, length and trim/lowercase rules to the fields that need them.
 
 ---
 
@@ -179,10 +179,10 @@ All DTOs include: `@IsUUID`, `@IsEmail`, `@MaxLength`, `@Transform` (trim/lowerc
 
 ## ⚡ Redis Keys
 
-- `queue:doctor:{doctorId}:{date}` — live token queue
-- `doctor:{doctorId}:serving` — currently serving token
-- `doctor:{doctorId}:avg_time` — average consultation time
-- `slot:doctor:{doctorId}:{date}` — cached available slots
+- `queue:user:{userId}:{date}` — live token queue
+- `user:{userId}:serving` — currently serving token
+- `user:{userId}:avg_time` — average consultation time
+- `slot:user:{userId}:{date}` — cached available slots
 
 ---
 
@@ -194,7 +194,7 @@ All DTOs include: `@IsUUID`, `@IsEmail`, `@MaxLength`, `@Transform` (trim/lowerc
 - **Audit Trail**: all state-changing operations auto-logged with user, action, entity, metadata
 - **Pagination**: `?page=1&limit=20&sortBy=createdAt&sortOrder=desc` on all list endpoints
 - **Health Checks**: `GET /api/health` with DB and Redis latency
-- **Soft Deletes**: Department, Room, Doctor, Patient support `isDeleted` / `deletedAt`
+- **Soft Deletes**: Department, Room, User, Patient support `isDeleted` / `deletedAt`
 - **Request Logging**: method, URL, status, duration, user, IP
 
 ---
@@ -202,7 +202,7 @@ All DTOs include: `@IsUUID`, `@IsEmail`, `@MaxLength`, `@Transform` (trim/lowerc
 ## 📊 Analytics Endpoints
 
 - `GET /api/analytics/wait-times` — avg/min/max wait and consultation times
-- `GET /api/analytics/doctor-load` — patients per doctor with completion stats
+- `GET /api/analytics/user-load` — patients per doctor with completion stats
 - `GET /api/analytics/peak-hours` — hourly distribution with peak detection
 - `GET /api/analytics/daily-report` — comprehensive daily summary
 
@@ -214,8 +214,8 @@ All DTOs include: `@IsUUID`, `@IsEmail`, `@MaxLength`, `@Transform` (trim/lowerc
 |---|---|
 | `Department` | Hospital departments (Cardiology, Neurology...) |
 | `Room` | Rooms assigned to departments |
-| `Doctor` | Doctor profiles with auth and roles |
-| `DoctorAvailability` | Weekly availability (day, start/end time, slot duration) |
+| `User` | Staff accounts (doctors, receptionists, admins) |
+| `UserAvailability` | Weekly availability (day, start/end time, slot duration) |
 | `Patient` | Patient demographics and contact info |
 | `Appointment` | Scheduled appointments with conflict detection |
 | `Token` | Walk-in queue tokens with lifecycle tracking |
@@ -245,19 +245,12 @@ Demonstrates:
 ## 🚀 Getting Started
 
 ```bash
-# Server
-cd server
+# Set DATABASE_URL, JWT_SECRET, ADMIN_PASSWORD, REDIS_HOST, REDIS_PORT, KAFKA_BROKER in .env
 npm install
 npx prisma generate
-npx prisma migrate dev --name init
+npx prisma migrate dev
 npm run start:dev
 # API docs: http://localhost:3001/api/docs
-
-# Client
-cd client
-npm install
-npm run dev
-# Frontend: http://localhost:3000
 ```
 
 ---

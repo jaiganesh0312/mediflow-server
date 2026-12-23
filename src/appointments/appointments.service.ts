@@ -1,3 +1,4 @@
+import { PaginationDto, createPaginatedResponse, pageArgs } from '../common/dto/pagination.dto';
 import { Injectable, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { KafkaService } from '../kafka/kafka.service';
@@ -25,53 +26,60 @@ export class AppointmentsService {
         const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId, isDeleted: false } });
         if (!patient) throw new NotFoundException('Patient not found');
 
+        if (dto.startTime >= dto.endTime) throw new BadRequestException('startTime must be before endTime');
         const dateObj = new Date(dto.date);
 
-        // Check for slot conflicts
-        const conflicting = await this.prisma.appointment.findFirst({
-            where: {
-                userId: dto.userId,
-                date: dateObj,
-                status: 'BOOKED',
-                OR: [
-                    {
-                        // New appointment starts during existing one
-                        startTime: { lte: dto.startTime },
-                        endTime: { gt: dto.startTime },
-                    },
-                    {
-                        // New appointment ends during existing one
-                        startTime: { lt: dto.endTime },
-                        endTime: { gte: dto.endTime },
-                    },
-                    {
-                        // New appointment completely contains existing one
-                        startTime: { gte: dto.startTime },
-                        endTime: { lte: dto.endTime },
-                    },
-                ],
-            },
-        });
+        // Serializable, so two requests can't take the same slot
+        const appointment = await this.prisma.$transaction(async (tx) => {
+            // Check for slot conflicts
+            const conflicting = await tx.appointment.findFirst({
+                where: {
+                    userId: dto.userId,
+                    date: dateObj,
+                    status: 'BOOKED',
+                    OR: [
+                        {
+                            // New appointment starts during existing one
+                            startTime: { lte: dto.startTime },
+                            endTime: { gt: dto.startTime },
+                        },
+                        {
+                            // New appointment ends during existing one
+                            startTime: { lt: dto.endTime },
+                            endTime: { gte: dto.endTime },
+                        },
+                        {
+                            // New appointment completely contains existing one
+                            startTime: { gte: dto.startTime },
+                            endTime: { lte: dto.endTime },
+                        },
+                    ],
+                },
+            });
 
-        if (conflicting) {
-            throw new ConflictException(
-                `Slot conflict: Doctor already has an appointment from ${conflicting.startTime} to ${conflicting.endTime}`,
-            );
-        }
+            if (conflicting) {
+                throw new ConflictException(
+                    `Slot conflict: Doctor already has an appointment from ${conflicting.startTime} to ${conflicting.endTime}`,
+                );
+            }
 
-        const appointment = await this.prisma.appointment.create({
-            data: {
-                patientId: dto.patientId,
-                userId: dto.userId,
-                date: dateObj,
-                startTime: dto.startTime,
-                endTime: dto.endTime,
-                notes: dto.notes,
-            },
-            include: {
-                patient: { select: { name: true, phone: true } },
-                user: { select: { name: true, specialization: true } },
-            },
+            return await tx.appointment.create({
+                data: {
+                    patientId: dto.patientId,
+                    userId: dto.userId,
+                    date: dateObj,
+                    startTime: dto.startTime,
+                    endTime: dto.endTime,
+                    notes: dto.notes,
+                },
+                include: {
+                    patient: { select: { name: true, phone: true } },
+                    user: { select: { name: true, specialization: true } },
+                },
+            });
+        }, { isolationLevel: 'Serializable' }).catch((error) => {
+            if (error.code === 'P2034') throw new ConflictException('Slot was just taken, please retry');
+            throw error;
         });
 
         // Invalidate slot cache
@@ -103,8 +111,10 @@ export class AppointmentsService {
         return appointment;
     }
 
-    async findAll(userId?: string, date?: string, status?: string) {
-        return this.prisma.appointment.findMany({
+    async findAll(query: PaginationDto & { userId?: string; date?: string; status?: string }) {
+        const { userId, date, status } = query;
+        const { page, limit, args } = pageArgs(query, ['date']);
+        const options = {
             where: {
                 ...(userId ? { userId } : {}),
                 ...(date ? { date: new Date(date) } : {}),
@@ -114,8 +124,12 @@ export class AppointmentsService {
                 patient: { select: { name: true, phone: true } },
                 user: { select: { name: true, specialization: true } },
             },
-            orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
-        });
+        };
+        const [data, total] = await Promise.all([
+            this.prisma.appointment.findMany({ ...options, ...args }),
+            this.prisma.appointment.count({ where: options.where }),
+        ]);
+        return createPaginatedResponse(data, total, page, limit);
     }
 
     async findOne(id: string) {

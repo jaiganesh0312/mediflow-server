@@ -1,3 +1,5 @@
+import { UpdateDepartmentDto } from './dto/update-department.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
 import { Controller, Patch, Get, Post, Body, Param, Query, UseGuards, Delete } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { DepartmentsService } from './departments.service';
@@ -22,8 +24,8 @@ export class DepartmentsController {
 
     @Get()
     @ApiOperation({ summary: 'Get all departments' })
-    findAll() {
-        return this.departmentsService.findAll();
+    findAll(@Query() query: PaginationDto) {
+        return this.departmentsService.findAll(query);
     }
 
     @Get(':id')
@@ -48,5 +50,14 @@ export class DepartmentsController {
     @ApiOperation({ summary: 'Restore a soft-deleted record (Admin only)' })
     restore(@Param('id') id: string) {
         return this.departmentsService.restore(id);
+    }
+
+    @Patch(':id')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Update a department (Admin only)' })
+    update(@Param('id') id: string, @Body() dto: UpdateDepartmentDto) {
+        return this.departmentsService.update(id, dto);
     }
 }

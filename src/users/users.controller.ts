@@ -1,3 +1,6 @@
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
+import { UserQueryDto } from '../common/dto/list-queries.dto';
 import { Controller, Get, Patch, Post, Body, Param, Query, UseGuards, Delete, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { UsersService } from './users.service';
@@ -19,14 +22,14 @@ export class UsersController {
     @Get('admin/all')
     @Roles('ADMIN')
     @ApiOperation({ summary: 'Get all users including inactive (Admin only)' })
-    findAllAdmin() {
-        return this.usersService.findAllAdmin();
+    findAllAdmin(@Query() query: PaginationDto) {
+        return this.usersService.findAllAdmin(query);
     }
 
     @Patch(':id/reset-password')
     @Roles('ADMIN')
     @ApiOperation({ summary: 'Reset a user\'s password (Admin only)' })
-    resetPassword(@Param('id') id: string, @Body() body: { newPassword: string }) {
+    resetPassword(@Param('id') id: string, @Body() body: ResetPasswordDto) {
         return this.usersService.adminChangePassword(id, body.newPassword);
     }
 
@@ -41,13 +44,8 @@ export class UsersController {
 
     @Get()
     @ApiOperation({ summary: 'Get all doctors (users with role=DOCTOR by default, pass role=ALL for all staff)' })
-    @ApiQuery({ name: 'departmentId', required: false })
-    @ApiQuery({ name: 'role', required: false, enum: [...Object.values(UserRole), 'ALL'], description: 'Filter by role. Defaults to DOCTOR.' })
-    findAll(
-        @Query('departmentId') departmentId?: string,
-        @Query('role') role?: string,
-    ) {
-        return this.usersService.findAll(departmentId, role);
+    findAll(@Query() query: UserQueryDto) {
+        return this.usersService.findAll(query);
     }
 
     @Get(':id')

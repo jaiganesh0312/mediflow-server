@@ -1,3 +1,5 @@
+import { UpdateRoomDto } from './dto/update-room.dto';
+import { RoomQueryDto } from '../common/dto/list-queries.dto';
 import { Controller, Patch, Get, Post, Body, Param, Query, UseGuards, Delete } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { RoomsService } from './rooms.service';
@@ -22,9 +24,8 @@ export class RoomsController {
 
     @Get()
     @ApiOperation({ summary: 'Get all rooms' })
-    @ApiQuery({ name: 'departmentId', required: false })
-    findAll(@Query('departmentId') departmentId?: string) {
-        return this.roomsService.findAll(departmentId);
+    findAll(@Query() query: RoomQueryDto) {
+        return this.roomsService.findAll(query);
     }
 
     @Get(':id')
@@ -49,5 +50,14 @@ export class RoomsController {
     @ApiOperation({ summary: 'Restore a soft-deleted record (Admin only)' })
     restore(@Param('id') id: string) {
         return this.roomsService.restore(id);
+    }
+
+    @Patch(':id')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('ADMIN')
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Update a room (Admin only)' })
+    update(@Param('id') id: string, @Body() dto: UpdateRoomDto) {
+        return this.roomsService.update(id, dto);
     }
 }

@@ -50,7 +50,7 @@ export class ConsultationsService {
                 where,
                 skip,
                 take: limit,
-                orderBy: { [sortBy]: sortOrder },
+                orderBy: { [['createdAt', 'updatedAt'].includes(sortBy) ? sortBy : 'createdAt']: sortOrder },
                 include: {
                     patient: { select: { name: true, phone: true } },
                     user: { select: { name: true, specialization: true } },

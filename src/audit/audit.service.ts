@@ -32,7 +32,7 @@ export class AuditService {
                 where,
                 skip,
                 take: limit,
-                orderBy: { [sortBy]: sortOrder },
+                orderBy: { [['createdAt', 'updatedAt'].includes(sortBy) ? sortBy : 'createdAt']: sortOrder },
             }),
             this.prisma.auditLog.count({ where }),
         ]);

@@ -1,3 +1,5 @@
+import { UpdateDepartmentDto } from './dto/update-department.dto';
+import { PaginationDto, createPaginatedResponse, pageArgs } from '../common/dto/pagination.dto';
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateDepartmentDto } from './dto/create-department.dto';
@@ -22,14 +24,20 @@ export class DepartmentsService {
         });
     }
 
-    async findAll() {
-        return this.prisma.department.findMany({
+    async findAll(query: PaginationDto) {
+        const { page, limit, args } = pageArgs(query, ['name']);
+        const options = {
             where: { isDeleted: false },
             include: {
                 rooms: { where: { isDeleted: false } },
                 _count: { select: { users: { where: { isDeleted: false } } } },
             },
-        });
+        };
+        const [data, total] = await Promise.all([
+            this.prisma.department.findMany({ ...options, ...args }),
+            this.prisma.department.count({ where: options.where }),
+        ]);
+        return createPaginatedResponse(data, total, page, limit);
     }
 
     async findOne(id: string) {
@@ -78,5 +86,14 @@ export class DepartmentsService {
             data: { isDeleted: false, deletedAt: null, isActive: true },
         });
         return { message: 'Department restored' };
+    }
+
+    async update(id: string, dto: UpdateDepartmentDto) {
+        await this.findOne(id);
+        const existing = dto.name
+            ? await this.prisma.department.findFirst({ where: { name: dto.name, NOT: { id } } })
+            : null;
+        if (existing) throw new ConflictException('Department already exists');
+        return this.prisma.department.update({ where: { id }, data: dto });
     }
 }

@@ -1,3 +1,4 @@
+import { AuditQueryDto } from '../common/dto/list-queries.dto';
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { AuditService } from './audit.service';
@@ -16,20 +17,8 @@ export class AuditController {
 
     @Get()
     @ApiOperation({ summary: 'Search audit logs (Admin only)' })
-    @ApiQuery({ name: 'userId', required: false })
-    @ApiQuery({ name: 'entity', required: false })
-    @ApiQuery({ name: 'action', required: false, enum: ['CREATE', 'UPDATE', 'DELETE'] })
-    @ApiQuery({ name: 'startDate', required: false, example: '2026-03-01' })
-    @ApiQuery({ name: 'endDate', required: false, example: '2026-03-08' })
-    findAll(
-        @Query() pagination: PaginationDto,
-        @Query('userId') userId?: string,
-        @Query('entity') entity?: string,
-        @Query('action') action?: string,
-        @Query('startDate') startDate?: string,
-        @Query('endDate') endDate?: string,
-    ) {
-        return this.auditService.findAll({ ...pagination, userId, entity, action, startDate, endDate });
+    findAll(@Query() query: AuditQueryDto) {
+        return this.auditService.findAll(query);
     }
 
     @Get(':entity/:entityId')

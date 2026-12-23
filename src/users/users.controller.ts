@@ -38,7 +38,8 @@ export class UsersController {
     @Patch(':id/toggle-active')
     @Roles('ADMIN')
     @ApiOperation({ summary: 'Block/unblock a user (Admin only)' })
-    toggleActive(@Param('id') id: string) {
+    toggleActive(@Param('id') id: string, @Req() req: { user: AuthUser }) {
+        if (id === req.user.id) throw new ForbiddenException('You cannot block your own account');
         return this.usersService.toggleUserActive(id);
     }
 
@@ -61,6 +62,9 @@ export class UsersController {
     @ApiOperation({ summary: 'Update doctor profile (Admin/Doctor)' })
     update(@Param('id') id: string, @Body() data: UpdateUserDto, @Req() req: { user: AuthUser }) {
         assertOwn(req.user, id);
+        if (data.isActive === false && id === req.user.id) {
+            throw new ForbiddenException('You cannot block your own account');
+        }
         if (data.isActive !== undefined && req.user.role !== 'ADMIN') {
             throw new ForbiddenException('Only an admin can activate or deactivate accounts');
         }

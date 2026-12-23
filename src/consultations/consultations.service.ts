@@ -9,11 +9,11 @@ export class ConsultationsService {
 
     async create(dto: CreateConsultationDto) {
         // Verify patient exists
-        const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId } });
+        const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId, isDeleted: false } });
         if (!patient) throw new NotFoundException('Patient not found');
 
         // Verify doctor exists
-        const user = await this.prisma.user.findUnique({ where: { id: dto.userId, role: 'DOCTOR' } });
+        const user = await this.prisma.user.findUnique({ where: { id: dto.userId, role: 'DOCTOR', isDeleted: false } });
         if (!user) throw new NotFoundException('Doctor not found');
 
         return this.prisma.consultation.create({

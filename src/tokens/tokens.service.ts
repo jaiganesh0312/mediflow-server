@@ -3,6 +3,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { KafkaService } from '../kafka/kafka.service';
 import { RedisService } from '../redis/redis.service';
 import { CreateTokenDto } from './dto/create-token.dto';
+import { QueueGateway } from '../gateway/queue.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class TokensService {
@@ -10,14 +12,16 @@ export class TokensService {
         private prisma: PrismaService,
         private kafka: KafkaService,
         private redis: RedisService,
+        private gateway: QueueGateway,
+        private notifications: NotificationsService,
     ) { }
 
     async issueToken(dto: CreateTokenDto) {
         // Verify patient and doctor
-        const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId } });
+        const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId, isDeleted: false } });
         if (!patient) throw new NotFoundException('Patient not found');
 
-        const user = await this.prisma.user.findUnique({ where: { id: dto.userId, role: 'DOCTOR' } });
+        const user = await this.prisma.user.findUnique({ where: { id: dto.userId, role: 'DOCTOR', isDeleted: false } });
         if (!user) throw new NotFoundException('Doctor not found');
 
         const today = new Date();
@@ -50,6 +54,18 @@ export class TokensService {
 
         // Update Redis queue
         await this.updateRedisQueue(dto.userId, today.toISOString().split('T')[0]);
+
+        this.gateway.emitTokenIssued(this.toPublic(token));
+        if (token.isEmergency) {
+            this.gateway.emitEmergency(this.toPublic(token));
+            await this.notifications.notify({
+                userId: token.userId,
+                type: 'EMERGENCY_ALERT',
+                title: 'Emergency patient in queue',
+                message: `${token.tokenNumber} (${token.patient.name}) is flagged as an emergency`,
+                metadata: { tokenId: token.id },
+            });
+        }
 
         // Emit Kafka event
         await this.kafka.emit('token.issued', {
@@ -111,7 +127,7 @@ export class TokensService {
 
         const updated = await this.prisma.token.update({
             where: { id: tokenId },
-            data: { status: 'IN_PROGRESS' },
+            data: { status: 'IN_PROGRESS', calledAt: new Date() },
             include: {
                 patient: { select: { name: true, phone: true } },
                 user: { select: { name: true, roomNumber: true } },
@@ -128,6 +144,15 @@ export class TokensService {
         // Update Redis queue
         const dateStr = token.date.toISOString().split('T')[0];
         await this.updateRedisQueue(token.userId, dateStr);
+
+        this.gateway.emitTokenCalled(this.toPublic(updated));
+        await this.notifications.notifyRole('RECEPTIONIST', {
+            type: 'TOKEN_CALLED',
+            title: `Token ${updated.tokenNumber} called`,
+            message: `${updated.patient.name} to see ${updated.user.name}` +
+                (updated.user.roomNumber ? ` in room ${updated.user.roomNumber}` : ''),
+            metadata: { tokenId: updated.id },
+        });
 
         // Emit Kafka event
         await this.kafka.emit('token.called', {
@@ -151,7 +176,7 @@ export class TokensService {
 
         const updated = await this.prisma.token.update({
             where: { id: tokenId },
-            data: { status: 'COMPLETED' },
+            data: { status: 'COMPLETED', completedAt: new Date() },
             include: {
                 patient: { select: { name: true } },
                 user: { select: { name: true } },
@@ -160,7 +185,7 @@ export class TokensService {
 
         // Calculate consultation duration and update avg time
         const durationMin = Math.round(
-            (new Date().getTime() - token.updatedAt.getTime()) / 60000,
+            (updated.completedAt!.getTime() - (token.calledAt ?? token.updatedAt).getTime()) / 60000,
         );
         await this.redis.updateAvgTime(token.userId, durationMin);
 
@@ -170,6 +195,8 @@ export class TokensService {
         // Update Redis queue
         const dateStr = token.date.toISOString().split('T')[0];
         await this.updateRedisQueue(token.userId, dateStr);
+
+        this.gateway.emitTokenCompleted(this.toPublic(updated));
 
         await this.kafka.emit('token.completed', {
             id: updated.id,
@@ -205,6 +232,8 @@ export class TokensService {
 
         const dateStr = token.date.toISOString().split('T')[0];
         await this.updateRedisQueue(token.userId, dateStr);
+
+        this.gateway.emitTokenSkipped(this.toPublic(updated));
 
         await this.kafka.emit('token.skipped', {
             id: updated.id,
@@ -263,5 +292,12 @@ export class TokensService {
             orderBy: [{ isEmergency: 'desc' }, { createdAt: 'asc' }],
         });
         await this.redis.setQueue(userId, dateStr, tokens);
+        this.gateway.emitQueueUpdate(userId, tokens.map((t) => this.toPublic(t)));
+    }
+
+    // The socket is unauthenticated, so never broadcast patient details
+    private toPublic(token: any) {
+        const { id, tokenNumber, userId, status, isEmergency } = token;
+        return { id, tokenNumber, userId, status, isEmergency, roomNumber: token.user?.roomNumber };
     }
 }

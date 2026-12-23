@@ -11,7 +11,7 @@ export class PatientsService {
             where: { phone: dto.phone },
         });
         if (existingPhone) {
-            throw new ConflictException('Patient with this phone already exists');
+            throw new ConflictException(existingPhone.isDeleted ? 'A deleted patient already uses this phone' : 'Patient with this phone already exists');
         }
 
         if (dto.email) {
@@ -19,7 +19,7 @@ export class PatientsService {
                 where: { email: dto.email },
             });
             if (existingEmail) {
-                throw new ConflictException('Patient with this email already exists');
+                throw new ConflictException(existingEmail.isDeleted ? 'A deleted patient already uses this email' : 'Patient with this email already exists');
             }
         }
 
@@ -38,22 +38,23 @@ export class PatientsService {
 
     async findAll(search?: string) {
         return this.prisma.patient.findMany({
-            where: search
-                ? {
+            where: {
+                isDeleted: false,
+                ...(search ? {
                     OR: [
                         { name: { contains: search, mode: 'insensitive' } },
                         { phone: { contains: search } },
                         { email: { contains: search, mode: 'insensitive' } },
                     ],
-                }
-                : undefined,
+                } : {}),
+            },
             orderBy: { createdAt: 'desc' },
         });
     }
 
     async findOne(id: string) {
         const patient = await this.prisma.patient.findUnique({
-            where: { id },
+            where: { id, isDeleted: false },
             include: {
                 appointments: {
                     orderBy: { date: 'desc' },
@@ -72,5 +73,21 @@ export class PatientsService {
             throw new NotFoundException('Patient not found');
         }
         return patient;
+    }
+
+    async remove(id: string) {
+        await this.findOne(id);
+        const [booked, queued] = await Promise.all([
+            this.prisma.appointment.count({ where: { patientId: id, status: 'BOOKED' } }),
+            this.prisma.token.count({ where: { patientId: id, status: { in: ['WAITING', 'IN_PROGRESS'] } } }),
+        ]);
+        if (booked || queued) {
+            throw new ConflictException('Patient has booked appointments or active tokens');
+        }
+        await this.prisma.patient.update({
+            where: { id },
+            data: { isDeleted: true, deletedAt: new Date() },
+        });
+        return { message: 'Patient deleted' };
     }
 }

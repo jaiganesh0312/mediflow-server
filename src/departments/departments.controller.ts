@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Delete } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { DepartmentsService } from './departments.service';
 import { CreateDepartmentDto } from './dto/create-department.dto';
@@ -30,5 +30,14 @@ export class DepartmentsController {
     @ApiOperation({ summary: 'Get department by ID' })
     findOne(@Param('id') id: string) {
         return this.departmentsService.findOne(id);
+    }
+
+    @Delete(':id')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @ApiBearerAuth()
+    @Roles('ADMIN')
+    @ApiOperation({ summary: 'Soft delete (Admin only)' })
+    remove(@Param('id') id: string) {
+        return this.departmentsService.remove(id);
     }
 }

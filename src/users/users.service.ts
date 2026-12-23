@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { CreateUserAvailabilityDto } from './dto/create-availability.dto';
@@ -40,7 +40,7 @@ export class UsersService {
 
     async findOne(id: string) {
         const user = await this.prisma.user.findUnique({
-            where: { id },
+            where: { id, isDeleted: false },
             select: {
                 id: true,
                 name: true,
@@ -59,7 +59,7 @@ export class UsersService {
     }
 
     async update(id: string, data: { roomNumber?: string; specialization?: string; isActive?: boolean }) {
-        const user = await this.prisma.user.findUnique({ where: { id } });
+        const user = await this.prisma.user.findUnique({ where: { id, isDeleted: false } });
         if (!user) {
             throw new NotFoundException('Doctor not found');
         }
@@ -80,7 +80,7 @@ export class UsersService {
     // ─── Availability ───────────────────────────────────────────────
 
     async setAvailability(userId: string, dto: CreateUserAvailabilityDto) {
-        const user = await this.prisma.user.findUnique({ where: { id: userId } });
+        const user = await this.prisma.user.findUnique({ where: { id: userId, isDeleted: false } });
         if (!user) {
             throw new NotFoundException('Doctor not found');
         }
@@ -108,6 +108,7 @@ export class UsersService {
     }
 
     async getAvailability(userId: string) {
+        await this.findOne(userId);
         return this.prisma.userAvailability.findMany({
             where: { userId },
             orderBy: { dayOfWeek: 'asc' },
@@ -136,7 +137,7 @@ export class UsersService {
     }
 
     async adminChangePassword(userId: string, newPassword: string) {
-        const user = await this.prisma.user.findUnique({ where: { id: userId } });
+        const user = await this.prisma.user.findUnique({ where: { id: userId, isDeleted: false } });
         if (!user) {
             throw new NotFoundException('User not found');
         }
@@ -149,7 +150,7 @@ export class UsersService {
     }
 
     async toggleUserActive(userId: string) {
-        const user = await this.prisma.user.findUnique({ where: { id: userId } });
+        const user = await this.prisma.user.findUnique({ where: { id: userId, isDeleted: false } });
         if (!user) {
             throw new NotFoundException('User not found');
         }
@@ -170,6 +171,8 @@ export class UsersService {
     // ─── Slot Generation ───────────────────────────────────────────
 
     async getAvailableSlots(userId: string, date: string) {
+        await this.findOne(userId);
+
         // Check Redis cache first
         const cached = await this.redis.getCachedSlots(userId, date);
         if (cached) return cached;
@@ -237,5 +240,22 @@ export class UsersService {
         }
 
         return slots;
+    }
+
+    async remove(id: string, requesterId: string) {
+        if (id === requesterId) throw new ConflictException('You cannot delete your own account');
+        await this.findOne(id);
+        const [booked, queued] = await Promise.all([
+            this.prisma.appointment.count({ where: { userId: id, status: 'BOOKED' } }),
+            this.prisma.token.count({ where: { userId: id, status: { in: ['WAITING', 'IN_PROGRESS'] } } }),
+        ]);
+        if (booked || queued) {
+            throw new ConflictException('User has booked appointments or active tokens');
+        }
+        await this.prisma.user.update({
+            where: { id },
+            data: { isDeleted: true, deletedAt: new Date(), isActive: false },
+        });
+        return { message: 'User deleted' };
     }
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Delete } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { RoomsService } from './rooms.service';
 import { CreateRoomDto } from './dto/create-room.dto';
@@ -31,5 +31,14 @@ export class RoomsController {
     @ApiOperation({ summary: 'Get room by ID' })
     findOne(@Param('id') id: string) {
         return this.roomsService.findOne(id);
+    }
+
+    @Delete(':id')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @ApiBearerAuth()
+    @Roles('ADMIN')
+    @ApiOperation({ summary: 'Soft delete (Admin only)' })
+    remove(@Param('id') id: string) {
+        return this.roomsService.remove(id);
     }
 }

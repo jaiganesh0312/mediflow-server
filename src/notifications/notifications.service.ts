@@ -1,10 +1,33 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaginationDto, createPaginatedResponse } from '../common/dto/pagination.dto';
 
 @Injectable()
 export class NotificationsService {
+    private readonly logger = new Logger(NotificationsService.name);
+
     constructor(private prisma: PrismaService) { }
+
+    // A failed notification must not fail the action that triggered it
+    async notify(data: Parameters<NotificationsService['create']>[0]) {
+        try {
+            await this.create(data);
+        } catch (error) {
+            this.logger.warn(`Notification failed: ${error.message}`);
+        }
+    }
+
+    async notifyRole(role: 'RECEPTIONIST' | 'ADMIN', data: Omit<Parameters<NotificationsService['create']>[0], 'userId'>) {
+        try {
+            const users = await this.prisma.user.findMany({
+                where: { role, isActive: true, isDeleted: false },
+                select: { id: true },
+            });
+            await Promise.all(users.map((u) => this.notify({ ...data, userId: u.id })));
+        } catch (error) {
+            this.logger.warn(`Notification failed: ${error.message}`);
+        }
+    }
 
     async create(data: {
         userId?: string;
@@ -38,8 +61,8 @@ export class NotificationsService {
         return createPaginatedResponse(data, total, page, limit);
     }
 
-    async markAsRead(id: string) {
-        const notification = await this.prisma.notification.findUnique({ where: { id } });
+    async markAsRead(id: string, userId: string) {
+        const notification = await this.prisma.notification.findFirst({ where: { id, userId } });
         if (!notification) throw new NotFoundException('Notification not found');
 
         return this.prisma.notification.update({
@@ -63,8 +86,8 @@ export class NotificationsService {
         return { unreadCount: count };
     }
 
-    async delete(id: string) {
-        const notification = await this.prisma.notification.findUnique({ where: { id } });
+    async delete(id: string, userId: string) {
+        const notification = await this.prisma.notification.findFirst({ where: { id, userId } });
         if (!notification) throw new NotFoundException('Notification not found');
 
         await this.prisma.notification.delete({ where: { id } });

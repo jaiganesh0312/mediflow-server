@@ -20,6 +20,11 @@ export class AuditInterceptor implements NestInterceptor {
             return next.handle();
         }
 
+        // Logging in changes nothing
+        if (url.split('?')[0].endsWith('/auth/login')) {
+            return next.handle();
+        }
+
         const userId = request.user?.id || null;
         const action = this.getAction(method);
         const entity = this.getEntity(url);
@@ -34,7 +39,7 @@ export class AuditInterceptor implements NestInterceptor {
                                 userId,
                                 action,
                                 entity,
-                                entityId: entityId || responseData?.id || null,
+                                entityId: entityId || responseData?.id || responseData?.user?.id || null,
                                 metadata: {
                                     url,
                                     method,
@@ -64,7 +69,8 @@ export class AuditInterceptor implements NestInterceptor {
 
     private getEntity(url: string): string {
         // Extract entity from URL: /departments/123 → departments
-        const parts = url.split('/').filter(Boolean);
+        const parts = url.split('?')[0].split('/').filter(Boolean);
+        if (parts[0] === 'api') parts.shift();
         return parts[0] || 'unknown';
     }
 
@@ -73,6 +79,7 @@ export class AuditInterceptor implements NestInterceptor {
         const sanitized = { ...body };
         // Remove sensitive fields
         delete sanitized.password;
+        delete sanitized.newPassword;
         delete sanitized.token;
         delete sanitized.accessToken;
         return sanitized;

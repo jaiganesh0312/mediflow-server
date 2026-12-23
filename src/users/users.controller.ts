@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Patch, Post, Body, Param, Query, UseGuards, Delete, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { CreateUserAvailabilityDto } from './dto/create-availability.dto';
@@ -81,5 +81,12 @@ export class UsersController {
     @ApiQuery({ name: 'date', required: true, example: '2026-03-10' })
     getSlots(@Param('id') id: string, @Query('date') date: string) {
         return this.usersService.getAvailableSlots(id, date);
+    }
+
+    @Delete(':id')
+    @Roles('ADMIN')
+    @ApiOperation({ summary: 'Soft delete (Admin only)' })
+    remove(@Param('id') id: string, @Req() req: any) {
+        return this.usersService.remove(id, req.user.id);
     }
 }

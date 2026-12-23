@@ -26,8 +26,8 @@ export class NotificationsController {
 
     @Patch(':id/read')
     @ApiOperation({ summary: 'Mark notification as read' })
-    markAsRead(@Param('id') id: string) {
-        return this.notificationsService.markAsRead(id);
+    markAsRead(@Param('id') id: string, @Req() req: any) {
+        return this.notificationsService.markAsRead(id, req.user.id);
     }
 
     @Patch('read-all')
@@ -38,7 +38,7 @@ export class NotificationsController {
 
     @Delete(':id')
     @ApiOperation({ summary: 'Delete a notification' })
-    delete(@Param('id') id: string) {
-        return this.notificationsService.delete(id);
+    delete(@Param('id') id: string, @Req() req: any) {
+        return this.notificationsService.delete(id, req.user.id);
     }
 }

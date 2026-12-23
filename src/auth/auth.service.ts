@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
@@ -18,6 +18,11 @@ export class AuthService {
         if (existing) {
             throw new ConflictException('Email already registered');
         }
+
+        const department = await this.prisma.department.findUnique({
+            where: { id: dto.departmentId, isDeleted: false },
+        });
+        if (!department) throw new NotFoundException('Department not found');
 
         const hashedPassword = await bcrypt.hash(dto.password, 10);
 

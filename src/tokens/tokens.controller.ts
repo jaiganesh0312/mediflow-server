@@ -39,6 +39,8 @@ export class TokensController {
     }
 
     @Get('stats/:userId')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
     @ApiOperation({ summary: 'Get token queue stats' })
     getStats(@Param('userId') userId: string) {
         return this.tokensService.getStats(userId);

@@ -25,6 +25,7 @@ export class TokensService {
 
         const user = await this.prisma.user.findUnique({ where: { id: dto.userId, role: 'DOCTOR', isDeleted: false } });
         if (!user) throw new NotFoundException('Doctor not found');
+        if (!user.isActive) throw new BadRequestException('Doctor is blocked and cannot take new tokens');
 
         const today = new Date(clinicDate());
 

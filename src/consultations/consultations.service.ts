@@ -1,5 +1,5 @@
 import { assertOwn, AuthUser } from '../auth/ownership';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateConsultationDto } from './dto/create-consultation.dto';
 import { PaginationDto, createPaginatedResponse } from '../common/dto/pagination.dto';
@@ -17,6 +17,26 @@ export class ConsultationsService {
         // Verify doctor exists
         const user = await this.prisma.user.findUnique({ where: { id: dto.userId, role: 'DOCTOR', isDeleted: false } });
         if (!user) throw new NotFoundException('Doctor not found');
+
+        if (dto.tokenId) {
+            const token = await this.prisma.token.findUnique({ where: { id: dto.tokenId } });
+            if (!token) throw new NotFoundException('Token not found');
+            if (token.patientId !== dto.patientId || token.userId !== dto.userId) {
+                throw new BadRequestException('Token does not belong to this patient and doctor');
+            }
+        }
+        if (dto.appointmentId) {
+            const appt = await this.prisma.appointment.findUnique({ where: { id: dto.appointmentId } });
+            if (!appt) throw new NotFoundException('Appointment not found');
+            if (appt.patientId !== dto.patientId || appt.userId !== dto.userId) {
+                throw new BadRequestException('Appointment does not belong to this patient and doctor');
+            }
+        }
+        for (const [field, id] of [['tokenId', dto.tokenId], ['appointmentId', dto.appointmentId]] as const) {
+            if (id && await this.prisma.consultation.findFirst({ where: { [field]: id } })) {
+                throw new ConflictException('A consultation already exists for this ' + (field === 'tokenId' ? 'token' : 'appointment'));
+            }
+        }
 
         return this.prisma.consultation.create({
             data: {

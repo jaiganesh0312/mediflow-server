@@ -1,3 +1,4 @@
+import { clinicDate } from '../common/clinic-time';
 import { PaginationDto, createPaginatedResponse, pageArgs } from '../common/dto/pagination.dto';
 import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -197,6 +198,11 @@ export class UsersService {
         const dayNames = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
         const dayOfWeek = dayNames[dateObj.getUTCDay()];
 
+        const today = clinicDate();
+        if (date < today) {
+            return { date, dayOfWeek, slots: [], message: 'Date is in the past' };
+        }
+
         // Check Redis cache first
         const cached = await this.redis.getCachedSlots(userId, date);
         if (cached) return { date, dayOfWeek, slots: cached };
@@ -231,10 +237,17 @@ export class UsersService {
             select: { startTime: true, endTime: true },
         });
 
-        
+        const nowMinutes = (() => {
+            if (date !== today) return -1;
+            const hhmm = new Intl.DateTimeFormat('en-GB', { timeZone: process.env.CLINIC_TIMEZONE || 'Asia/Kolkata', hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).format(new Date());
+            const [h, m] = hhmm.split(':').map(Number);
+            return h * 60 + m;
+        })();
+        const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+
         const slots = allSlots.map((slot) => ({
             ...slot,
-            available: !bookedAppointments.some((a) => a.startTime < slot.endTime && a.endTime > slot.startTime),
+            available: toMin(slot.startTime) > nowMinutes && !bookedAppointments.some((a) => a.startTime < slot.endTime && a.endTime > slot.startTime),
         }));
 
         // Cache in Redis

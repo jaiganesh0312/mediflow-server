@@ -1,3 +1,4 @@
+import { clinicDate } from '../common/clinic-time';
 import { assertOwn, AuthUser } from '../auth/ownership';
 import { PaginationDto, createPaginatedResponse, pageArgs } from '../common/dto/pagination.dto';
 import { Injectable, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
@@ -22,6 +23,7 @@ export class AppointmentsService {
         // Verify user exists
         const user = await this.prisma.user.findUnique({ where: { id: dto.userId, role: 'DOCTOR', isDeleted: false } });
         if (!user) throw new NotFoundException('Doctor not found');
+        if (!user.isActive) throw new BadRequestException('Doctor is blocked and cannot take new appointments');
 
         // Verify patient exists
         const patient = await this.prisma.patient.findUnique({ where: { id: dto.patientId, isDeleted: false } });
@@ -29,6 +31,19 @@ export class AppointmentsService {
 
         if (dto.startTime >= dto.endTime) throw new BadRequestException('startTime must be before endTime');
         const dateObj = new Date(dto.date);
+        if (isNaN(dateObj.getTime())) throw new BadRequestException('date must be YYYY-MM-DD');
+        if (dto.date < clinicDate()) throw new BadRequestException('Cannot book an appointment in the past');
+
+        const dayNames = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+        const availability = await this.prisma.userAvailability.findUnique({
+            where: { userId_dayOfWeek: { userId: dto.userId, dayOfWeek: dayNames[dateObj.getUTCDay()] as any } },
+        });
+        if (!availability || !availability.isActive) {
+            throw new BadRequestException('Doctor is not available on this day');
+        }
+        if (dto.startTime < availability.startTime || dto.endTime > availability.endTime) {
+            throw new BadRequestException(`Outside doctor's hours (${availability.startTime}-${availability.endTime})`);
+        }
 
         // Serializable, so two requests can't take the same slot
         const appointment = await this.prisma.$transaction(async (tx) => {

@@ -23,12 +23,16 @@ export class DepartmentsController {
     }
 
     @Get()
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
     @ApiOperation({ summary: 'Get all departments' })
     findAll(@Query() query: PaginationDto) {
         return this.departmentsService.findAll(query);
     }
 
     @Get(':id')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
     @ApiOperation({ summary: 'Get department by ID' })
     findOne(@Param('id') id: string) {
         return this.departmentsService.findOne(id);

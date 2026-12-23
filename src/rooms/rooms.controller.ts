@@ -23,12 +23,16 @@ export class RoomsController {
     }
 
     @Get()
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
     @ApiOperation({ summary: 'Get all rooms' })
     findAll(@Query() query: RoomQueryDto) {
         return this.roomsService.findAll(query);
     }
 
     @Get(':id')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
     @ApiOperation({ summary: 'Get room by ID' })
     findOne(@Param('id') id: string) {
         return this.roomsService.findOne(id);

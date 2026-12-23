@@ -33,7 +33,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
                 error = res.error || 'Error';
             }
         } else if (exception instanceof Error) {
-            message = exception.message;
+            if ((exception as any).code === 'P2002') {
+                status = HttpStatus.CONFLICT;
+                error = 'Conflict';
+                message = 'A record with these details already exists';
+            }
             this.logger.error(
                 `Unhandled exception: ${exception.message}`,
                 exception.stack,

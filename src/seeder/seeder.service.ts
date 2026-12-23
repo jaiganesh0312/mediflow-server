@@ -20,7 +20,7 @@ export class SeederService implements OnModuleInit {
 
   private async seedAdminUser() {
     const email = this.configService.get<string>('ADMIN_EMAIL') || 'admin@mediflow.com';
-    const password = this.configService.get<string>('ADMIN_PASSWORD') || 'admin123';
+    const password = this.configService.get<string>('ADMIN_PASSWORD');
     const name = this.configService.get<string>('ADMIN_NAME') || 'System Administrator';
 
     try {
@@ -45,6 +45,11 @@ export class SeederService implements OnModuleInit {
           },
         });
         this.logger.log(`Created Administration department: ${department.id}`);
+      }
+
+      if (!password) {
+        this.logger.warn('ADMIN_PASSWORD is not set, so no admin user was created');
+        return;
       }
 
       const hashedPassword = await bcrypt.hash(password, 10);

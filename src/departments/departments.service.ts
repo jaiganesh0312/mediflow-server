@@ -69,4 +69,14 @@ export class DepartmentsService {
         });
         return { message: 'Department deleted' };
     }
+
+    async restore(id: string) {
+        const record = await this.prisma.department.findFirst({ where: { id, isDeleted: true } });
+        if (!record) throw new NotFoundException('Deleted department not found');
+        await this.prisma.department.update({
+            where: { id },
+            data: { isDeleted: false, deletedAt: null, isActive: true },
+        });
+        return { message: 'Department restored' };
+    }
 }

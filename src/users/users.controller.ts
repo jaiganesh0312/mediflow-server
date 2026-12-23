@@ -89,4 +89,11 @@ export class UsersController {
     remove(@Param('id') id: string, @Req() req: any) {
         return this.usersService.remove(id, req.user.id);
     }
+
+    @Patch(':id/restore')
+    @Roles('ADMIN')
+    @ApiOperation({ summary: 'Restore a soft-deleted record (Admin only)' })
+    restore(@Param('id') id: string) {
+        return this.usersService.restore(id);
+    }
 }

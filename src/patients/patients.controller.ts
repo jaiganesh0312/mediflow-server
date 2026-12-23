@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards, Delete } from '@nestjs/common';
+import { Controller, Patch, Get, Post, Body, Param, Query, UseGuards, Delete } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { PatientsService } from './patients.service';
 import { CreatePatientDto } from './dto/create-patient.dto';
@@ -38,5 +38,12 @@ export class PatientsController {
     @ApiOperation({ summary: 'Soft delete (Admin only)' })
     remove(@Param('id') id: string) {
         return this.patientsService.remove(id);
+    }
+
+    @Patch(':id/restore')
+    @Roles('ADMIN')
+    @ApiOperation({ summary: 'Restore a soft-deleted record (Admin only)' })
+    restore(@Param('id') id: string) {
+        return this.patientsService.restore(id);
     }
 }

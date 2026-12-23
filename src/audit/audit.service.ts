@@ -1,3 +1,4 @@
+import { clinicDayRange } from '../common/clinic-time';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaginationDto, createPaginatedResponse } from '../common/dto/pagination.dto';
@@ -22,8 +23,8 @@ export class AuditService {
         if (action) where.action = action;
         if (startDate || endDate) {
             where.createdAt = {};
-            if (startDate) where.createdAt.gte = new Date(startDate);
-            if (endDate) where.createdAt.lte = new Date(endDate + 'T23:59:59.999Z');
+            if (startDate) where.createdAt.gte = clinicDayRange(startDate).gte;
+            if (endDate) where.createdAt.lt = clinicDayRange(endDate).lt;
         }
 
         const [data, total] = await Promise.all([

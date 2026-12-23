@@ -1,3 +1,4 @@
+import { clinicDate, clinicDayRange, clinicHour } from '../common/clinic-time';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
@@ -10,8 +11,7 @@ export class AnalyticsService {
     ) { }
 
     async getWaitTimeAnalytics(userId?: string, date?: string) {
-        const dateObj = date ? new Date(date) : new Date();
-        dateObj.setHours(0, 0, 0, 0);
+        const dateObj = new Date(date || clinicDate());
 
         const where = {
             date: dateObj,
@@ -54,8 +54,7 @@ export class AnalyticsService {
     }
 
     async getUserLoad(date?: string) {
-        const dateObj = date ? new Date(date) : new Date();
-        dateObj.setHours(0, 0, 0, 0);
+        const dateObj = new Date(date || clinicDate());
 
         const users = await this.prisma.user.findMany({
             where: { role: 'DOCTOR', isActive: true, isDeleted: false },
@@ -99,8 +98,7 @@ export class AnalyticsService {
     }
 
     async getPeakHours(date?: string) {
-        const dateObj = date ? new Date(date) : new Date();
-        dateObj.setHours(0, 0, 0, 0);
+        const dateObj = new Date(date || clinicDate());
 
         const tokens = await this.prisma.token.findMany({
             where: { date: dateObj },
@@ -120,7 +118,7 @@ export class AnalyticsService {
         }
 
         tokens.forEach((t) => {
-            const hour = t.createdAt.getHours();
+            const hour = clinicHour(t.createdAt);
             hourlyDistribution[hour].tokens++;
         });
 
@@ -147,8 +145,7 @@ export class AnalyticsService {
     }
 
     async getDailyReport(date?: string) {
-        const dateObj = date ? new Date(date) : new Date();
-        dateObj.setHours(0, 0, 0, 0);
+        const dateObj = new Date(date || clinicDate());
 
         const [
             totalAppointments,
@@ -173,19 +170,13 @@ export class AnalyticsService {
             this.prisma.token.count({ where: { date: dateObj, status: 'WAITING' } }),
             this.prisma.patient.count({
                 where: {
-                    createdAt: {
-                        gte: dateObj,
-                        lt: new Date(dateObj.getTime() + 24 * 60 * 60 * 1000),
-                    },
+                    createdAt: clinicDayRange(date || clinicDate()),
                 },
             }),
             this.prisma.token.count({ where: { date: dateObj, isEmergency: true } }),
             this.prisma.consultation.count({
                 where: {
-                    createdAt: {
-                        gte: dateObj,
-                        lt: new Date(dateObj.getTime() + 24 * 60 * 60 * 1000),
-                    },
+                    createdAt: clinicDayRange(date || clinicDate()),
                 },
             }),
         ]);

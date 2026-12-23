@@ -1,3 +1,4 @@
+import { clinicDate } from '../common/clinic-time';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { KafkaService } from '../kafka/kafka.service';
@@ -24,8 +25,7 @@ export class TokensService {
         const user = await this.prisma.user.findUnique({ where: { id: dto.userId, role: 'DOCTOR', isDeleted: false } });
         if (!user) throw new NotFoundException('Doctor not found');
 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = new Date(clinicDate());
 
         // Get the last token number for this user today
         const lastToken = await this.prisma.token.findFirst({
@@ -91,7 +91,7 @@ export class TokensService {
     }
 
     async getQueue(userId: string, date?: string) {
-        const dateStr = date || new Date().toISOString().split('T')[0];
+        const dateStr = date || clinicDate();
         const dateObj = new Date(dateStr);
 
         // Try Redis cache first
@@ -255,7 +255,7 @@ export class TokensService {
             where: {
                 userId,
                 status: 'IN_PROGRESS',
-                date: new Date(new Date().toISOString().split('T')[0]),
+                date: new Date(clinicDate()),
             },
             include: { patient: { select: { name: true } } },
         });
@@ -264,8 +264,7 @@ export class TokensService {
     }
 
     async getStats(userId: string) {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = new Date(clinicDate());
 
         const [total, waiting, completed, skipped, avgTime] = await Promise.all([
             this.prisma.token.count({ where: { userId, date: today } }),

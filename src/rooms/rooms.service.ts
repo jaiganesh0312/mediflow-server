@@ -58,4 +58,18 @@ export class RoomsService {
         });
         return { message: 'Room deleted' };
     }
+
+    async restore(id: string) {
+        const record = await this.prisma.room.findFirst({ where: { id, isDeleted: true } });
+        if (!record) throw new NotFoundException('Deleted room not found');
+        const department = await this.prisma.department.findUnique({
+            where: { id: record.departmentId, isDeleted: false },
+        });
+        if (!department) throw new ConflictException('Restore its department first');
+        await this.prisma.room.update({
+            where: { id },
+            data: { isDeleted: false, deletedAt: null, isActive: true },
+        });
+        return { message: 'Room restored' };
+    }
 }

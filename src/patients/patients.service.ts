@@ -90,4 +90,14 @@ export class PatientsService {
         });
         return { message: 'Patient deleted' };
     }
+
+    async restore(id: string) {
+        const record = await this.prisma.patient.findFirst({ where: { id, isDeleted: true } });
+        if (!record) throw new NotFoundException('Deleted patient not found');
+        await this.prisma.patient.update({
+            where: { id },
+            data: { isDeleted: false, deletedAt: null },
+        });
+        return { message: 'Patient restored' };
+    }
 }

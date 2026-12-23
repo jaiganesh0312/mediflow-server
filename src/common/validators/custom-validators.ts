@@ -1,3 +1,4 @@
+import { clinicDate } from '../clinic-time';
 import {
     registerDecorator,
     ValidationOptions,
@@ -125,11 +126,8 @@ export function IsDateFormat(validationOptions?: ValidationOptions) {
 export class IsFutureDateConstraint implements ValidatorConstraintInterface {
     validate(value: string): boolean {
         if (!value || typeof value !== 'string') return false;
-        const date = new Date(value);
-        if (isNaN(date.getTime())) return false;
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        return date >= today;
+        if (isNaN(new Date(value).getTime())) return false;
+        return value >= clinicDate(); // YYYY-MM-DD strings sort by date
     }
 
     defaultMessage(): string {

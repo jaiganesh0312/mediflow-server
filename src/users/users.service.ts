@@ -258,4 +258,18 @@ export class UsersService {
         });
         return { message: 'User deleted' };
     }
+
+    async restore(id: string) {
+        const record = await this.prisma.user.findFirst({ where: { id, isDeleted: true } });
+        if (!record) throw new NotFoundException('Deleted user not found');
+        const department = await this.prisma.department.findUnique({
+            where: { id: record.departmentId, isDeleted: false },
+        });
+        if (!department) throw new ConflictException('Restore its department first');
+        await this.prisma.user.update({
+            where: { id },
+            data: { isDeleted: false, deletedAt: null, isActive: true },
+        });
+        return { message: 'User restored' };
+    }
 }

@@ -12,6 +12,7 @@ export class RedisService implements OnModuleDestroy {
         this.client = new Redis({
             host: this.configService.get<string>('REDIS_HOST'),
             port: this.configService.get<number>('REDIS_PORT'),
+            password: this.configService.get<string>('REDIS_PASSWORD') || undefined,
             retryStrategy: (times) => {
                 if (times > 3) {
                     this.logger.warn('Redis connection failed — running without Redis');

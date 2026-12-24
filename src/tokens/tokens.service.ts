@@ -50,6 +50,9 @@ export class TokensService {
         await this.kafka.emit('token.issued', {
             id: token.id,
             tokenNumber: token.tokenNumber,
+            patientId: token.patientId,
+            userId: token.userId,
+
             patientName: token.patient.name,
             userName: token.user.name,
             isEmergency: token.isEmergency,
@@ -58,8 +61,10 @@ export class TokensService {
 
         if (dto.isEmergency) {
             await this.kafka.emit('emergency.flagged', {
-                tokenId: token.id,
+                id: token.id,
                 tokenNumber: token.tokenNumber,
+                patientId: token.patientId,
+                userId: token.userId,
                 patientName: token.patient.name,
                 userName: token.user.name,
                 timestamp: new Date().toISOString(),
@@ -138,6 +143,9 @@ export class TokensService {
         await this.kafka.emit('token.called', {
             id: updated.id,
             tokenNumber: updated.tokenNumber,
+            patientId: updated.patientId,
+            userId: updated.userId,
+
             patientName: updated.patient.name,
             userName: updated.user.name,
             roomNumber: updated.user.roomNumber,
@@ -182,6 +190,9 @@ export class TokensService {
         await this.kafka.emit('token.completed', {
             id: updated.id,
             tokenNumber: updated.tokenNumber,
+            patientId: updated.patientId,
+            userId: updated.userId,
+
             patientName: updated.patient.name,
             userName: updated.user.name,
             durationMin,
@@ -220,6 +231,9 @@ export class TokensService {
         await this.kafka.emit('token.skipped', {
             id: updated.id,
             tokenNumber: updated.tokenNumber,
+            patientId: updated.patientId,
+            userId: updated.userId,
+
             patientName: updated.patient.name,
             userName: updated.user.name,
             timestamp: new Date().toISOString(),

@@ -1,12 +1,13 @@
 import { assertOwn, AuthUser } from '../auth/ownership';
 import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import { KafkaService } from '../kafka/kafka.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateConsultationDto } from './dto/create-consultation.dto';
 import { PaginationDto, createPaginatedResponse } from '../common/dto/pagination.dto';
 
 @Injectable()
 export class ConsultationsService {
-    constructor(private prisma: PrismaService) { }
+    constructor(private prisma: PrismaService, private kafka: KafkaService) { }
 
     async create(dto: CreateConsultationDto, actor: AuthUser) {
         assertOwn(actor, dto.userId);
@@ -38,7 +39,7 @@ export class ConsultationsService {
             }
         }
 
-        return this.prisma.consultation.create({
+        const created = await this.prisma.consultation.create({
             data: {
                 appointmentId: dto.appointmentId,
                 tokenId: dto.tokenId,
@@ -56,6 +57,17 @@ export class ConsultationsService {
                 prescriptions: true,
             },
         });
+
+        await this.kafka.emit('consultation.created', {
+            id: created.id,
+            patientId: created.patientId,
+            userId: created.userId,
+            appointmentId: created.appointmentId,
+            tokenId: created.tokenId,
+            timestamp: new Date().toISOString(),
+        });
+
+        return created;
     }
 
     async findAll(query: PaginationDto & { patientId?: string; userId?: string }) {

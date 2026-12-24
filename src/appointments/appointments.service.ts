@@ -117,6 +117,8 @@ export class AppointmentsService {
         // Emit Kafka event
         await this.kafka.emit('appointment.booked', {
             id: appointment.id,
+            patientId: dto.patientId,
+            userId: dto.userId,
             patientName: appointment.patient.name,
             userName: appointment.user.name,
             date: dto.date,
@@ -195,8 +197,13 @@ export class AppointmentsService {
 
         await this.kafka.emit('appointment.cancelled', {
             id: updated.id,
+            patientId: updated.patientId,
+            userId: updated.userId,
             patientName: updated.patient.name,
             userName: updated.user.name,
+            date,
+            startTime: updated.startTime,
+            endTime: updated.endTime,
             timestamp: new Date().toISOString(),
         });
 
@@ -211,9 +218,27 @@ export class AppointmentsService {
             throw new BadRequestException('Only booked appointments can be completed');
         }
 
-        return this.prisma.appointment.update({
+        const updated = await this.prisma.appointment.update({
             where: { id },
             data: { status: 'COMPLETED' },
+            include: {
+                patient: { select: { name: true } },
+                user: { select: { name: true } },
+            },
         });
+
+        await this.kafka.emit('appointment.completed', {
+            id: updated.id,
+            patientId: updated.patientId,
+            userId: updated.userId,
+            patientName: updated.patient.name,
+            userName: updated.user.name,
+            date: updated.date.toISOString().split('T')[0],
+            startTime: updated.startTime,
+            endTime: updated.endTime,
+            timestamp: new Date().toISOString(),
+        });
+
+        return updated;
     }
 }

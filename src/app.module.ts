@@ -30,6 +30,7 @@ import { HealthModule } from './health/health.module';
 import { SmsModule } from './sms/sms.module';
 import { RemindersModule } from './reminders/reminders.module';
 import { PublicModule } from './public/public.module';
+import { EventsModule } from './events/events.module';
 import { SeederModule } from './seeder/seeder.module';
 
 @Module({
@@ -71,6 +72,7 @@ import { SeederModule } from './seeder/seeder.module';
     PublicModule,
     SmsModule,
     RemindersModule,
+    EventsModule,
   ],
   providers: [
     // Global rate limiting guard

@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { QueueGateway } from '../gateway/queue.gateway';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaginationDto, createPaginatedResponse } from '../common/dto/pagination.dto';
 
@@ -6,7 +7,7 @@ import { PaginationDto, createPaginatedResponse } from '../common/dto/pagination
 export class NotificationsService {
     private readonly logger = new Logger(NotificationsService.name);
 
-    constructor(private prisma: PrismaService) { }
+    constructor(private prisma: PrismaService, private gateway: QueueGateway) { }
 
     // A failed notification must not fail the action that triggered it
     async notify(data: Parameters<NotificationsService['create']>[0]) {
@@ -36,7 +37,9 @@ export class NotificationsService {
         message: string;
         metadata?: any;
     }) {
-        return this.prisma.notification.create({ data: data as any });
+        const created = await this.prisma.notification.create({ data: data as any });
+        if (created.userId) this.gateway.emitToUser(created.userId, 'notification:new', created);
+        return created;
     }
 
     async findAll(userId: string, query: PaginationDto & { unreadOnly?: boolean }) {

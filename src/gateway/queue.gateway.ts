@@ -39,6 +39,7 @@ export class QueueGateway
                 });
                 if (!user || user.isDeleted || !user.isActive) return next(new Error('Unauthorized'));
                 socket.data.user = { id: payload.sub, role: payload.role };
+                void socket.join(`user:${payload.sub}`);
                 next();
             } catch {
                 next(new Error('Unauthorized'));
@@ -75,6 +76,11 @@ export class QueueGateway
 
     emitQueueUpdate(userId: string, queue: any[]) {
         this.server.emit(`queue:${userId}`, queue);
+    }
+
+    /** Only the given user's connections receive this. */
+    emitToUser(userId: string, event: string, data: any) {
+        this.server.to(`user:${userId}`).emit(event, data);
     }
 
     emitEmergency(data: any) {
